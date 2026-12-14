@@ -17,6 +17,7 @@
 		"LevelMixin",
 		"ClientLevelMixin",
 		"ClientLevelDataMixin",
+		"MemoryTimelineMixin",
 		"ClientPacketListenerMixin",
 		"FogRendererMixin",
 		"BiomeMixin"

@@ -1,11 +1,11 @@
-# 旅行者相机 0.2.0-alpha.2 · Fabric 26.3
+# 旅行者相机 0.2.0-alpha.3 · Fabric 26.3
 
 作者 TIS_缇鱼 · Mod ID framebound
 
 ## 安装
 
 1. 在 PCL 创建独立的 Minecraft Java 26.3 Fabric 实例并启用版本隔离。选择 Java 25。
-2. 测试使用 Fabric Loader 0.20.1 和 Fabric API 0.169.4+26.3。把 Fabric API 与 travelers-camera-0.2.0-alpha.2-mc26.3.jar 放到这个实例的 mods 文件夹。不要同时安装 1.21.1 版。
+2. 测试使用 Fabric Loader 0.20.1 和 Fabric API 0.169.4+26.3。把 Fabric API 与 travelers-camera-0.2.0-alpha.3-mc26.3.jar 放到这个实例的 mods 文件夹。不要同时安装 1.21.1 版。
 3. 先新建创造模式世界。联机双方均需安装模组。旧版世界和相片数据的迁移未验证，请保留原存档和原实例。
 
 ## 第一轮试拍

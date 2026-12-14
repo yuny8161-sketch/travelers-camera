@@ -18,6 +18,9 @@ public final class AlbumPicture extends PictureInPictureRenderer<AlbumPicture.St
     }
     public Class<State> getRenderStateClass(){return State.class;}
     protected String getTextureLabel(){return "Traveler album";}
+    @Override
+    protected float getTranslateY(int height, int guiScale) { return height * .5f; }
+
     protected void renderToTexture(State s,PoseStack pose, SubmitNodeCollector nodes){
         float tilt=1-s.open;
         pose.scale(1,-1,1);

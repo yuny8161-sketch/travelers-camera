@@ -60,7 +60,8 @@ public final class PortraitClient {
                     target.width, target.height, mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.depthFar, lens,
                     selfie ? SelfieClient.subjectDepth : manual, selfie ? .52f : .08f);
             if (focus > 0) lastFocus = focus;
-            visible=preview.present(fbo,target.width,target.height);
+            visible = preview.present(fbo, target.width, target.height,
+                    mc.level != null && mc.level.dimension() == net.minecraft.world.level.Level.END);
             } finally {
                 glBindFramebuffer(GL_READ_FRAMEBUFFER,previousRead);
                 glBindFramebuffer(GL_DRAW_FRAMEBUFFER,previousDraw);

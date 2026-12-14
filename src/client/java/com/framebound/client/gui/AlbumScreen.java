@@ -556,7 +556,7 @@ public class AlbumScreen extends Screen {
         if (!ready()) return true;
         mouseX = AlbumMotion.unscale(mouseX, width/2, bookScale());
         mouseY = AlbumMotion.unscale(mouseY, height/2, bookScale());
-        if (button == 0) {
+        if (button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
             int imgX = leftX() + IMG_X_OFFSET;
             int imgY = topY() + IMG_Y_OFFSET;
             if (mouseX >= imgX && mouseX <= imgX + IMG_W && mouseY >= imgY && mouseY <= imgY + IMG_H) {

@@ -2,7 +2,7 @@ package com.framebound.client;
 
 import com.framebound.world.PortraitLens;
 import java.util.Arrays;
-import static org.lwjgl.opengl.GL32C.*;
+import static org.lwjgl.opengl.GL33C.*;
 
 /** Isolated, render-thread-only viewfinder pass. Never writes to scene depth or shader-pack targets. */
 final class LensPreview {
@@ -60,7 +60,11 @@ final class LensPreview {
 
     private int program, vao, buffer, texture, width, height;
     private boolean ready;
+    private int sampler;
     private long nextSample;
+    private long nextCheck;
+    private boolean blank;
+    private final int[] strip = new int[256];
     private float measured;
     private final float[] center = new float[25];
 
@@ -100,7 +104,7 @@ final class LensPreview {
             throw new IllegalStateException("Incomplete preview framebuffer");
         width = w;
         height = h;
-        nextSample = 0;
+        nextSample = nextCheck = 0;
     }
 
     private float autofocus(int source, int w, int h, float far) {
@@ -142,10 +146,20 @@ final class LensPreview {
             if (states[i]) glDisable(caps[i]);
         }
         glActiveTexture(GL_TEXTURE1);
+        int sampler1 = glGetInteger(GL_SAMPLER_BINDING);
         int tex1 = glGetInteger(GL_TEXTURE_BINDING_2D);
         glActiveTexture(GL_TEXTURE0);
+        int sampler0 = glGetInteger(GL_SAMPLER_BINDING);
         int tex0 = glGetInteger(GL_TEXTURE_BINDING_2D);
         try {
+            // Shader packs may leave comparison or mipmap samplers on either unit.
+            if (sampler == 0) {
+                sampler = glGenSamplers();
+                glSamplerParameteri(sampler, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+                glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            }
+            glBindSampler(0, sampler);
+            glBindSampler(1, sampler);
             prepare(w, h);
             if (focus == 0) focus = autofocus(source, w, h, far);
             else nextSample = 0;
@@ -170,6 +184,8 @@ final class LensPreview {
             return focus;
         } finally {
             glActiveTexture(GL_TEXTURE1);
+            glBindSampler(1, sampler1);
+            glBindSampler(0, sampler0);
             glBindTexture(GL_TEXTURE_2D, tex1);
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, tex0);
@@ -183,7 +199,21 @@ final class LensPreview {
         }
     }
 
-    boolean present(int target, int w, int h) {
+    // Check the preview before overwriting the world, never the HUD or the original FBO.
+    private boolean blankPreview(int w, int h) {
+        long now = System.nanoTime();
+        if (now < nextCheck) return blank;
+        nextCheck = now + 250_000_000L;
+        int n = Math.min(w, strip.length);
+        if (glGetInteger(GL_PACK_SKIP_PIXELS) != 0 || glGetInteger(GL_PACK_SKIP_ROWS) != 0) return true;
+        glReadPixels((w-n)/2, h/2, n, 1, GL_RGBA, GL_UNSIGNED_BYTE, strip);
+        for (int i = 1; i < n; ++i) {
+            if (strip[i] != strip[0]) return blank = false;
+        }
+        return blank = true;
+    }
+
+    boolean present(int target, int w, int h, boolean checkBlank) {
         if (!ready || w != width || h != height) return false;
         ready = false;
         int read = glGetInteger(GL_READ_FRAMEBUFFER_BINDING);
@@ -191,6 +221,7 @@ final class LensPreview {
         if (draw != target) return false;
         try {
             glBindFramebuffer(GL_READ_FRAMEBUFFER, buffer);
+            if (checkBlank && blankPreview(w, h)) return false;
             glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
             return true;
         } finally {
@@ -200,11 +231,13 @@ final class LensPreview {
 
     void reset() {
         ready = false;
-        nextSample = 0;
+        nextSample = nextCheck = 0;
     }
 
     void close() {
         reset();
+        if (sampler != 0) glDeleteSamplers(sampler);
+        sampler = 0;
         if (texture != 0) glDeleteTextures(texture);
         if (buffer != 0) glDeleteFramebuffers(buffer);
         if (vao != 0) glDeleteVertexArrays(vao);

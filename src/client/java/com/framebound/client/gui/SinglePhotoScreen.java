@@ -127,7 +127,7 @@ public class SinglePhotoScreen extends Screen {
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
         double mouseX=event.x(),mouseY=event.y(); int button=event.button();
-        if (button == 0) {
+        if (button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
             int imgX = (this.width - CARD_W) / 2 + 14;
             int imgY = (this.height - CARD_H) / 2 + 12;
             if (mouseX >= imgX && mouseX <= imgX + 192 && mouseY >= imgY && mouseY <= imgY + 108) {
