@@ -8,8 +8,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.world.entity.vehicle.AbstractMinecart;
-import net.minecraft.world.entity.vehicle.Minecart;
+import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
+import net.minecraft.world.entity.vehicle.minecart.Minecart;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
 
@@ -62,7 +62,7 @@ public final class BridgeMinecartManager {
             int clusterIdx = acOpt.get().clusterIndex();
             activeClusterIds.add(clusterIdx);
             if (player.getVehicle() instanceof AbstractMinecart cart
-                    && cart.getTags().contains(BRIDGE_CART_TAG)
+                    && cart.entityTags().contains(BRIDGE_CART_TAG)
                     && player.zza > 0.1f
                     && cart.getDeltaMovement().horizontalDistanceSqr() < 0.0025) {
                 savedData.getCluster(clusterIdx).ifPresent(cluster ->
@@ -101,7 +101,7 @@ public final class BridgeMinecartManager {
                     b.railStartX + 0.5, b.railStartY + 0.25, b.railStartZ + 0.5);
             if (distStart <= LAUNCH_PROXIMITY_SQ) {
                 cart.setDeltaMovement(b.alongZ ? 0.0 : LAUNCH_SPEED, 0.0, b.alongZ ? LAUNCH_SPEED : 0.0);
-                cart.hurtMarked = true;
+                cart.syncVelocity = true;
                 level.playSound(null, cart.getX(), cart.getY(), cart.getZ(),
                         SoundEvents.WOODEN_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.7f, 1.15f);
                 return;
@@ -110,7 +110,7 @@ public final class BridgeMinecartManager {
                     b.railEndX + 0.5, b.railEndY + 0.25, b.railEndZ + 0.5);
             if (distEnd <= LAUNCH_PROXIMITY_SQ) {
                 cart.setDeltaMovement(b.alongZ ? 0.0 : -LAUNCH_SPEED, 0.0, b.alongZ ? -LAUNCH_SPEED : 0.0);
-                cart.hurtMarked = true;
+                cart.syncVelocity = true;
                 level.playSound(null, cart.getX(), cart.getY(), cart.getZ(),
                         SoundEvents.WOODEN_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.7f, 1.15f);
                 return;
@@ -130,7 +130,7 @@ public final class BridgeMinecartManager {
         List<AbstractMinecart> carts = level.getEntitiesOfClass(
                 AbstractMinecart.class,
                 bridgeBox,
-                c -> c.isAlive() && c.getTags().contains(BRIDGE_CART_TAG)
+                c -> c.isAlive() && c.entityTags().contains(BRIDGE_CART_TAG)
         );
 
         boolean hasStartCart = false;
@@ -175,16 +175,17 @@ public final class BridgeMinecartManager {
     }
 
     private static boolean spawnStationCart(ServerLevel level, int x, int y, int z) {
-        if (!level.areEntitiesLoaded(ChunkPos.asLong(x >> 4, z >> 4))) {
+        if (!level.areEntitiesLoaded(ChunkPos.pack(x >> 4, z >> 4))) {
             return false;
         }
         BlockPos railPos = new BlockPos(x, y, z);
         if (!level.getBlockState(railPos).is(BlockTags.RAILS)) {
             return false;
         }
-        Minecart cart = new Minecart(level, x + 0.5, y + 0.0625, z + 0.5);
+        Minecart cart = new Minecart(net.minecraft.world.entity.EntityTypes.MINECART, level);
+        cart.setPos(x+0.5,y+0.0625,z+0.5);
         cart.addTag(BRIDGE_CART_TAG);
-        cart.setInvulnerable(true);
+        cart.setPermanentlyInvulnerable(true);
         return level.addFreshEntity(cart);
     }
 
@@ -203,7 +204,7 @@ public final class BridgeMinecartManager {
             List<AbstractMinecart> carts = memoryLevel.getEntitiesOfClass(
                     AbstractMinecart.class,
                     box,
-                    c -> c.getTags().contains(BRIDGE_CART_TAG)
+                    c -> c.entityTags().contains(BRIDGE_CART_TAG)
             );
             for (AbstractMinecart cart : carts) {
                 ABANDONED_SINCE_TICK.remove(cart.getUUID());

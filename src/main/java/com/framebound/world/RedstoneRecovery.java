@@ -23,7 +23,7 @@ public final class RedstoneRecovery {
 
     static boolean component(Block b) {
         return machine(b) || b instanceof DiodeBlock || b instanceof ObserverBlock
-                || b instanceof RedstoneTorchBlock || b instanceof RedStoneWireBlock
+                || b instanceof RedstoneTorchBlock || b instanceof RedstoneWireBlock
                 || b instanceof RedstoneLampBlock || b instanceof ButtonBlock
                 || b instanceof BasePressurePlateBlock || b instanceof net.minecraft.world.level.block.piston.PistonBaseBlock;
     }
@@ -41,7 +41,7 @@ public final class RedstoneRecovery {
                 ChunkPos center = player.chunkPosition();
                 for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) {
                     if (Math.max(Math.abs(x), Math.abs(z)) != r) continue;
-                    LevelChunk chunk = level.getChunkSource().getChunkNow(center.x + x, center.z + z);
+                    LevelChunk chunk = level.getChunkSource().getChunkNow(center.x() + x, center.z() + z);
                     if (chunk != null) nearby.add(chunk);
                 }
             }
@@ -73,7 +73,7 @@ public final class RedstoneRecovery {
                 } else if (b instanceof ComparatorBlock || b instanceof BasePressurePlateBlock) {
                     level.scheduleTick(pos, b, 2);
                 } else if (!machine(b)) {
-                    level.neighborChanged(pos, b, pos);
+                    level.neighborChanged(pos, b, null);
                 }
             }
         }

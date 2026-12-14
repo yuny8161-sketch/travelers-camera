@@ -43,7 +43,7 @@ public final class MemoryClientLightSync {
         if (minSecY > maxSecY) {
             return;
         }
-        long key = ChunkPos.asLong(chunkX, chunkZ);
+        long key = ChunkPos.pack(chunkX, chunkZ);
         PendingRefresh existing = PENDING.get(key);
         if (existing != null) {
             existing.minSecY = Math.min(existing.minSecY, minSecY);
@@ -92,8 +92,8 @@ public final class MemoryClientLightSync {
         }
 
         mc.level.getChunkSource().getLightEngine().runLightUpdates();
-        int levelMinSec = mc.level.getMinSection();
-        int levelMaxSecInclusive = mc.level.getMaxSection() - 1;
+        int levelMinSec = mc.level.getMinSectionY();
+        int levelMaxSecInclusive = mc.level.getMaxSectionY()+1 - 1;
         for (PendingRefresh r : due) {
             if (!mc.level.getChunkSource().hasChunk(r.chunkX, r.chunkZ)) {
                 continue;

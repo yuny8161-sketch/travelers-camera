@@ -4,28 +4,27 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import com.framebound.client.PaperFlight.Point;
 import com.framebound.client.render.FrameboundWorldVfxRenderer;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import java.util.List;
 import java.util.UUID;
 
 /** Batch adjacent triangles using Minecraft's standard GUI texture shader. */
 final class FlightRenderer implements PaperFlight.Surface {
-    private static final ResourceLocation SKY = asset("sky"), BANK = asset("bank");
-    private static ResourceLocation asset(String name) {
-        return ResourceLocation.fromNamespaceAndPath("framebound","textures/flight/"+name+".png");
+    private static final Identifier SKY = asset("sky"), BANK = asset("bank");
+    private static Identifier asset(String name) {
+        return Identifier.fromNamespaceAndPath("framebound","textures/flight/"+name+".png");
     }
 
-    private final Matrix4f matrix;
-    private final ResourceLocation[] textures;
-    private BufferBuilder batch;
-    private ResourceLocation bound;
+    private final float scale;
+    private final Identifier[] textures;
+    
 
-    FlightRenderer(GuiGraphics g,ResourceLocation photo,List<UUID> gallery) {
-        matrix=new Matrix4f(g.pose().last().pose()).translate(0,0,130).scale(g.guiHeight()/900f);
-        textures=new ResourceLocation[4+Math.min(4,gallery.size())];
+    FlightRenderer(GuiGraphicsExtractor g,Identifier photo,List<UUID> gallery) {
+        scale=g.guiHeight()/900f;
+        textures=new Identifier[4+Math.min(4,gallery.size())];
         textures[0]=FrameboundWorldVfxRenderer.VFX_WHITE;
         textures[1]=SKY;
         textures[2]=BANK;
@@ -36,44 +35,27 @@ final class FlightRenderer implements PaperFlight.Surface {
         }
     }
 
-    void draw(GuiGraphics g,float progress,float seconds,boolean reverse) {
-        g.flush();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableDepthTest();
-        RenderSystem.disableCull();
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-        try {
-            new PaperFlight(this,900.0*g.guiWidth()/g.guiHeight(),progress,seconds,reverse,textures.length-4).paint();
-        } finally {
-            flush();
-            RenderSystem.enableCull();
-            RenderSystem.enableDepthTest();
-            RenderSystem.disableBlend();
-        }
+    void draw(GuiGraphicsExtractor g,float progress,float seconds,boolean reverse) {
+        g.nextStratum();
+        new PaperFlight(this,900.0*g.guiWidth()/g.guiHeight(),progress,seconds,reverse,textures.length-4).paint();
     }
-
-    private void flush() {
-        if (batch!=null) {
-            RenderSystem.setShaderTexture(0,bound);
-            BufferUploader.drawWithShader(batch.buildOrThrow());
-            batch=null;
-        }
+    public void triangle(int texture,int argb,Point a,Point b,Point c){
+        if ((argb>>>24)==0 || textures[texture]==null)return;
+        var mc=net.minecraft.client.Minecraft.getInstance();
+        var tex=mc.getTextureManager().getTexture(textures[texture]);
+        var setup=net.minecraft.client.gui.render.TextureSetup.singleTexture(tex.getTextureView(),tex.getSampler());
+        mc.gameRenderer.gameRenderState().guiRenderState.addGuiElement(new Triangle(a,b,c,argb,scale,setup));
     }
-
-    public void triangle(int texture,int argb,Point a,Point b,Point c) {
-        if ((argb>>>24)==0 || textures[texture]==null) return;
-        if (bound!=textures[texture]) {
-            flush();
-            bound=textures[texture];
-            batch=Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_TEX_COLOR);
+    record Triangle(Point a,Point b,Point c,int color,float scale,net.minecraft.client.gui.render.TextureSetup textureSetup)
+            implements net.minecraft.client.renderer.state.gui.GuiElementRenderState {
+        public com.mojang.renderpearl.api.pipeline.RenderPipeline pipeline(){return net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED;}
+        public net.minecraft.client.gui.navigation.ScreenRectangle scissorArea(){return null;}
+        public net.minecraft.client.gui.navigation.ScreenRectangle bounds(){
+            int x=(int)Math.floor(Math.min(a.x(),Math.min(b.x(),c.x()))*scale),y=(int)Math.floor(Math.min(a.y(),Math.min(b.y(),c.y()))*scale);
+            return new net.minecraft.client.gui.navigation.ScreenRectangle(x,y,1+(int)Math.ceil(Math.max(a.x(),Math.max(b.x(),c.x()))*scale)-x,1+(int)Math.ceil(Math.max(a.y(),Math.max(b.y(),c.y()))*scale)-y);
         }
-        vertex(a,argb);
-        vertex(b,argb);
-        vertex(c,argb);
-    }
-
-    private void vertex(Point p,int argb) {
-        batch.addVertex(matrix,(float)p.x(),(float)p.y(),0).setUv((float)p.u(),(float)p.v()).setColor(argb);
+        public void buildVertices(VertexConsumer out){
+            for(Point p:new Point[]{a,b,c,c})out.addVertex((float)p.x()*scale,(float)p.y()*scale,0).setUv((float)p.u(),(float)p.v()).setColor(color);
+        }
     }
 }

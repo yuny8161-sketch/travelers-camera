@@ -38,10 +38,20 @@ public class AlbumStandBlockEntity extends BlockEntity {
     public void setAlbumStack(ItemStack stack) {
         this.albumStack = stack == null || stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1);
         setChanged();
-        if (this.level != null && !this.level.isClientSide) {
+        if (this.level != null && !this.level.isClientSide()) {
             BlockState state = getBlockState();
             this.level.sendBlockUpdated(this.worldPosition, state, state, Block.UPDATE_ALL);
         }
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level instanceof net.minecraft.server.level.ServerLevel server && hasAlbum()) {
+            ItemStack dropped = albumStack;
+            albumStack = ItemStack.EMPTY;
+            net.minecraft.world.Containers.dropItemStack(server, pos.getX() + .5, pos.getY() + .6, pos.getZ() + .5, dropped);
+        }
+        super.preRemoveSideEffects(pos, state);
     }
 
     public ItemStack takeAlbumStack() {
@@ -71,21 +81,17 @@ public class AlbumStandBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
+    protected void saveAdditional(net.minecraft.world.level.storage.ValueOutput tag) {
+        super.saveAdditional(tag);
         if (!albumStack.isEmpty()) {
-            tag.put("albumItem", albumStack.save(registries));
+            tag.store("albumItem", ItemStack.CODEC, albumStack);
         }
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        if (tag.contains("albumItem")) {
-            this.albumStack = ItemStack.parseOptional(registries, tag.getCompound("albumItem"));
-        } else {
-            this.albumStack = ItemStack.EMPTY;
-        }
+    protected void loadAdditional(net.minecraft.world.level.storage.ValueInput tag) {
+        super.loadAdditional(tag);
+        this.albumStack = tag.read("albumItem",ItemStack.CODEC).orElse(ItemStack.EMPTY);
     }
 
     @Override

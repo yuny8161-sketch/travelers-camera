@@ -6,7 +6,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,7 +24,7 @@ import java.util.UUID;
 
 public final class ClientPhotoTextureManager {
     private static final Logger LOGGER = LoggerFactory.getLogger("framebound-client-textures");
-    private static final Map<UUID, ResourceLocation> CACHE = new LinkedHashMap<>(32, .75f, true);
+    private static final Map<UUID, Identifier> CACHE = new LinkedHashMap<>(32, .75f, true);
     private static final PhotoTransfer DOWNLOAD = new PhotoTransfer();
     private static final Map<UUID, Long> LAST_USE = new HashMap<>();
     private static final int CACHE_TARGET = 16;
@@ -39,14 +39,14 @@ public final class ClientPhotoTextureManager {
         mc.execute(() -> registerTexture(photoId, pngBytes));
     }
 
-    static ResourceLocation getLocal(UUID photoId) {
-        ResourceLocation id = CACHE.get(photoId);
-        if (id != null) LAST_USE.put(photoId, net.minecraft.Util.getMillis());
+    static Identifier getLocal(UUID photoId) {
+        Identifier id = CACHE.get(photoId);
+        if (id != null) LAST_USE.put(photoId, net.minecraft.util.Util.getMillis());
         return id;
     }
 
-    public static ResourceLocation getOrRequest(UUID photoId) {
-        ResourceLocation cached = getLocal(photoId);
+    public static Identifier getOrRequest(UUID photoId) {
+        Identifier cached = getLocal(photoId);
         if (cached != null) {
             return cached;
         }
@@ -80,19 +80,19 @@ public final class ClientPhotoTextureManager {
         }
         try (ByteArrayInputStream input = new ByteArrayInputStream(pngBytes)) {
             NativeImage image = NativeImage.read(input);
-            DynamicTexture texture = new DynamicTexture(image);
-            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(
+            DynamicTexture texture = new DynamicTexture(()->"framebound photo", image);
+            Identifier id = Identifier.fromNamespaceAndPath(
                     FrameboundMod.MOD_ID,
                     "photo/" + photoId.toString().replace("-", "")
             );
             Minecraft mc = Minecraft.getInstance();
-            ResourceLocation previous = CACHE.put(photoId, id);
+            Identifier previous = CACHE.put(photoId, id);
             if (previous != null && !previous.equals(id)) {
                 mc.getTextureManager().release(previous);
             }
             mc.getTextureManager().register(id, texture);
             PNG_CACHE.put(photoId, Arrays.copyOf(pngBytes, pngBytes.length));
-            long now = net.minecraft.Util.getMillis();
+            long now = net.minecraft.util.Util.getMillis();
             LAST_USE.put(photoId, now);
             // Avoid evicting visible gallery walls and immediately downloading them again.
             while (CACHE.size() > CACHE_TARGET) {
@@ -109,7 +109,7 @@ public final class ClientPhotoTextureManager {
 
     public static void clearAll() {
         Minecraft mc = Minecraft.getInstance();
-        for (ResourceLocation id : CACHE.values()) {
+        for (Identifier id : CACHE.values()) {
             mc.getTextureManager().release(id);
         }
         CACHE.clear();

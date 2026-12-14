@@ -1,14 +1,16 @@
 package com.framebound.client;
 
 import com.framebound.world.PortraitLens;
-import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import com.mojang.renderpearl.backend.opengl.GlTexture;
+import static org.lwjgl.opengl.GL30.*;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+
 import org.lwjgl.system.MemoryUtil;
 import org.slf4j.LoggerFactory;
 
@@ -43,13 +45,27 @@ public final class PortraitClient {
         if (!enabled() || failed || !CameraViewfinderClient.isActive()
                 || CameraViewfinderClient.isPanoramaCapturing()) return;
         var mc = Minecraft.getInstance();
-        var target = mc.getMainRenderTarget();
+        var target = mc.gameRenderer.mainRenderTarget();
         boolean selfie = SelfieClient.active() && manual == 0;
         try {
-            float focus = preview.render(target.frameBufferId, target.getColorTextureId(), target.getDepthTextureId(),
-                    target.width, target.height, mc.gameRenderer.getDepthFar(), lens,
+            if (!(target.getDepthTexture() instanceof GlTexture depth) || !(target.getColorTexture() instanceof GlTexture color)) { unavailable=true; return; }
+            int previousRead=glGetInteger(GL_READ_FRAMEBUFFER_BINDING),previousDraw=glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING);
+            int fbo=glGenFramebuffers();
+            try {
+            glBindFramebuffer(GL_FRAMEBUFFER,fbo);
+            glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,color.glId(),0);
+            glFramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,depth.glId(),0);
+            if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE) return;
+            float focus = preview.render(fbo, color.glId(), depth.glId(),
+                    target.width, target.height, mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.depthFar, lens,
                     selfie ? SelfieClient.subjectDepth : manual, selfie ? .52f : .08f);
             if (focus > 0) lastFocus = focus;
+            visible=preview.present(fbo,target.width,target.height);
+            } finally {
+                glBindFramebuffer(GL_READ_FRAMEBUFFER,previousRead);
+                glBindFramebuffer(GL_DRAW_FRAMEBUFFER,previousDraw);
+                glDeleteFramebuffers(fbo);
+            }
         } catch (RuntimeException ex) {
             failed = true;
             preview.close();
@@ -57,15 +73,11 @@ public final class PortraitClient {
         }
     }
 
-    static void showPreview() {
-        if (!enabled() || failed || CameraViewfinderClient.isPanoramaCapturing()) return;
-        var target = Minecraft.getInstance().getMainRenderTarget();
-        visible = preview.present(target.frameBufferId, target.width, target.height);
-    }
+
 
     static void register() {
-        cycle = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.framebound.lens",
-                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, "key.categories.framebound"));
+        cycle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.framebound.lens",
+                InputConstants.Type.KEYBOARD, com.mojang.blaze3d.platform.InputConstants.KEY_J, com.framebound.client.FrameboundClientMod.CATEGORY));
     }
 
     static void tick() {
@@ -100,16 +112,16 @@ public final class PortraitClient {
         if (unavailable) {
             unavailable = false;
             var player = Minecraft.getInstance().player;
-            if (player != null) player.displayClientMessage(Component.translatable("gui.framebound.optics.fallback"), false);
+            if (player != null) player.sendSystemMessage(Component.translatable("gui.framebound.optics.fallback"));
         }
     }
 
-    static void expose(NativeImage photo, int x0, int y0, int cropW, int cropH) {
+    static void expose(NativeImage photo, Depth exposure) {
         if (!enabled() || CameraViewfinderClient.isPanoramaCapturing()) return;
         unavailable = true;
         try {
             int w = photo.getWidth(), h = photo.getHeight();
-            float[] z = readDepth(w, h, x0, y0, cropW, cropH);
+            float[] z = exposure==null ? null : exposure.sample(w,h);
             if (z == null) return;
             float[] center = new float[25];
             for (int i = 0; i < center.length; i++)
@@ -120,11 +132,11 @@ public final class PortraitClient {
             lastFocus = focus;
             int[] pixels = new int[w*h];
             for (int y = 0; y < h; y++)
-                for (int x = 0; x < w; x++) pixels[y*w+x] = photo.getPixelRGBA(x, y);
+                for (int x = 0; x < w; x++) pixels[y*w+x] = net.minecraft.util.ARGB.toABGR(photo.getPixel(x, y));
             int[] result = lens.expose(pixels, z, w, h, focus, selfie ? .52f : .08f);
             if (result != pixels) {
                 for (int y = 0; y < h; y++)
-                    for (int x = 0; x < w; x++) photo.setPixelRGBA(x, y, result[y*w+x]);
+                    for (int x = 0; x < w; x++) photo.setPixel(x,y,net.minecraft.util.ARGB.fromABGR(result[y*w+x]));
             }
             unavailable = false;
         } catch (RuntimeException ex) {
@@ -132,12 +144,39 @@ public final class PortraitClient {
         }
     }
 
+    // The 26.3 screenshot callback may run several frames later. Pair color with
+    // the same shutter frame, even if the camera has moved in the meantime.
+    record Depth(int width,int height,float[] values) {
+        float[] sample(int w,int h) {
+            if(width==w && height==h) return values;
+            float[] result=new float[w*h];
+            for(int y=0;y<h;y++) for(int x=0;x<w;x++)
+                result[y*w+x]=values[(2*y+1)*height/(2*h)*width+(2*x+1)*width/(2*w)];
+            return result;
+        }
+    }
+
+    static Depth shutter(int w,int h) {
+        if(!enabled())return null;
+        var target=Minecraft.getInstance().gameRenderer.mainRenderTarget();
+        int cw=Math.min(target.width,(int)Math.round((double)target.height*w/h));
+        int ch=Math.min(target.height,(int)Math.round((double)target.width*h/w));
+        try {
+            float[] values=readDepth(w,h,(target.width-cw)/2,(target.height-ch)/2,cw,ch);
+            return values==null?null:new Depth(w,h,values);
+        } catch(RuntimeException ex) {
+            LoggerFactory.getLogger("framebound-camera").warn("Cannot read shutter depth",ex);
+            return null;
+        }
+    }
+
     // Read the final depth texture once at shutter time. Never bind Iris framebuffers for drawing.
     private static float[] readDepth(int w, int h, int x0, int y0, int cw, int ch) {
         var mc = Minecraft.getInstance();
-        var target = mc.getMainRenderTarget();
-        int id = target.getDepthTextureId(), sw = target.width, sh = target.height;
-        float far = mc.gameRenderer.getDepthFar();
+        var target = mc.gameRenderer.mainRenderTarget();
+        if(!(target.getDepthTexture() instanceof GlTexture depthTexture)) return null;
+        int id = depthTexture.glId(), sw = target.width, sh = target.height;
+        float far = mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.depthFar;
         if (id <= 0 || sw < x0+cw || sh < y0+ch || (long)sw*sh > 16777216 || !(far > 1)
                 || glGetInteger(org.lwjgl.opengl.GL21.GL_PIXEL_PACK_BUFFER_BINDING) != 0) return null;
         int old = glGetInteger(GL_TEXTURE_BINDING_2D);
@@ -160,7 +199,7 @@ public final class PortraitClient {
                     if (!(d >= 0 && d <= 1)) return null;
                     min = Math.min(min, d);
                     max = Math.max(max, d);
-                    z[y*w+x] = PortraitLens.depth(d, far);
+                    z[y*w+x] = PortraitLens.depth(1f-d, far);
                 }
             }
             return max - min > .000001f ? z : null;

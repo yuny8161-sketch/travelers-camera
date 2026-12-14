@@ -7,7 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -186,7 +186,7 @@ public final class GalleryLinkService {
 
     public static PhotoFrameEntity findFrameByUuid(
             MinecraftServer server,
-            ResourceLocation dimId,
+            Identifier dimId,
             UUID frameId,
             double hintX,
             double hintY,
@@ -212,7 +212,7 @@ public final class GalleryLinkService {
     }
 
     public static PhotoFrameEntity findNeighborFrame(PhotoFrameEntity current, boolean goRight) {
-        if (current == null || current.level().isClientSide) {
+        if (current == null || current.level().isClientSide()) {
             return null;
         }
         Direction facing = current.getDirection();
@@ -236,7 +236,7 @@ public final class GalleryLinkService {
     }
 
     public static List<PhotoFrameEntity> findAllTouchingNeighbors(PhotoFrameEntity current) {
-        if (current == null || current.level().isClientSide || current.isBridgePortal()) {
+        if (current == null || current.level().isClientSide() || current.isBridgePortal()) {
             return List.of();
         }
         Direction facing = current.getDirection();
@@ -271,7 +271,7 @@ public final class GalleryLinkService {
      * on the same wall plane (supporting left/right, above/below, and large-with-multiple-small).
      */
     public static WallGraph collectMemoryWallGraph(PhotoFrameEntity start) {
-        if (start == null || start.level().isClientSide || !isMemoryFrame(start)) {
+        if (start == null || start.level().isClientSide() || !isMemoryFrame(start)) {
             return new WallGraph(List.of(), List.of(), List.of());
         }
         Direction facing = start.getDirection();
@@ -330,7 +330,7 @@ public final class GalleryLinkService {
      * Collects the complete contiguous left-to-right row of mounted wall frames touching {@code start}.
      */
     public static List<PhotoFrameEntity> collectWallRow(PhotoFrameEntity start) {
-        if (start == null || start.level().isClientSide || start.isBridgePortal() || start.getPhotoMetadata() == null) {
+        if (start == null || start.level().isClientSide() || start.isBridgePortal() || start.getPhotoMetadata() == null) {
             return List.of();
         }
         Set<UUID> visited = new HashSet<>();

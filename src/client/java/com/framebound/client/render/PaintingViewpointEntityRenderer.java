@@ -11,15 +11,15 @@ import com.mojang.math.Axis;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.util.LightCoordsUtil;
+import com.framebound.client.render.SceneBuffers;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -31,9 +31,9 @@ import java.util.UUID;
  * Renders the in-painting external window / camera viewpoint in 100% Iris+Sodium shader-safe
  * vanilla render layers, and projects outside wall observers back into the Origin Window.
  */
-public class PaintingViewpointEntityRenderer extends EntityRenderer<PaintingViewpointEntity> {
-    private static final ResourceLocation CANVAS_TEX =
-            ResourceLocation.fromNamespaceAndPath(FrameboundMod.MOD_ID, "textures/entity/photo_frame_canvas.png");
+public class PaintingViewpointEntityRenderer extends EntityRenderer<PaintingViewpointEntity, PaintingViewpointEntityRenderer.State> {
+    private static final Identifier CANVAS_TEX =
+            Identifier.fromNamespaceAndPath(FrameboundMod.MOD_ID, "textures/entity/photo_frame_canvas.png");
 
     private final PortalPlayerProjector playerProjector;
 
@@ -42,18 +42,31 @@ public class PaintingViewpointEntityRenderer extends EntityRenderer<PaintingView
         this.playerProjector = new PortalPlayerProjector(context);
     }
 
-    @Override
-    public ResourceLocation getTextureLocation(PaintingViewpointEntity entity) {
+    public Identifier getTextureLocation(PaintingViewpointEntity entity) {
         return CANVAS_TEX;
     }
 
-    @Override
-    public void render(
+    public static final class State extends net.minecraft.client.renderer.entity.state.EntityRenderState {
+        PaintingViewpointEntity source;
+        float partial;
+    }
+    @Override public State createRenderState(){return new State();}
+    @Override public void extractRenderState(PaintingViewpointEntity source,State state,float partial){
+        super.extractRenderState(source,state,partial);
+        state.source=source;
+        state.partial=partial;
+    }
+    @Override public void submit(State state, PoseStack stack,net.minecraft.client.renderer.SubmitNodeCollector nodes,
+                                 net.minecraft.client.renderer.state.level.CameraRenderState camera){
+        super.submit(state,stack,nodes,camera);
+        render(state.source,state.source.getYRot(),state.partial,stack,new SceneBuffers(nodes),state.lightCoords);
+    }
+    private void render(
             PaintingViewpointEntity entity,
             float entityYaw,
             float partialTick,
             PoseStack poseStack,
-            MultiBufferSource bufferSource,
+            SceneBuffers bufferSource,
             int packedLight
     ) {
         if (CameraViewfinderClient.isPanoramaCapturing()) {
@@ -96,10 +109,10 @@ public class PaintingViewpointEntityRenderer extends EntityRenderer<PaintingView
         }
 
         poseStack.pushPose();
-        poseStack.mulPose(Axis.YP.rotationDegrees(-entity.getYRot()));
+        poseStack.rotate(Axis.YP.rotationDegrees(-entity.getYRot()));
         PoseStack.Pose pose = poseStack.last();
         Matrix4f mat = pose.pose();
-        int fullLight = LightTexture.FULL_BRIGHT;
+        int fullLight = LightCoordsUtil.FULL_BRIGHT;
 
         if (displayMode == PaintingViewpointEntity.DISPLAY_HIDDEN) {
             // Ghostly camera indicator only visible while holding Brass Camera
@@ -110,10 +123,10 @@ public class PaintingViewpointEntityRenderer extends EntityRenderer<PaintingView
 
         if (displayMode == PaintingViewpointEntity.DISPLAY_FULL) {
             // Double-sided glowing bezel strips + translucent portal pane + forward FOV guide rails
-            VertexConsumer solid = bufferSource.getBuffer(RenderType.entitySolid(CANVAS_TEX));
+            VertexConsumer solid = bufferSource.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.entitySolid(CANVAS_TEX));
             renderDoubleSidedBezel(solid, pose, mat, halfW, halfH, border, r, g, b, fullLight);
 
-            VertexConsumer glass = bufferSource.getBuffer(RenderType.entityTranslucent(CANVAS_TEX));
+            VertexConsumer glass = bufferSource.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(CANVAS_TEX));
             int glassAlpha = origin ? (observerCount > 0 ? 64 : 42) : 52;
             doubleSidedQuad(glass, pose, mat,
                     -halfW + border, halfH - border, 0.0f,
@@ -130,9 +143,9 @@ public class PaintingViewpointEntityRenderer extends EntityRenderer<PaintingView
                 List<FrameLivePlayerClientCache.InterpolatedPlayer> observers =
                         FrameLivePlayerClientCache.getInterpolatedObservers(vpId);
                 if (!observers.isEmpty()) {
-                    Vec3 camPos = this.entityRenderDispatcher.camera != null
-                            ? this.entityRenderDispatcher.camera.getPosition()
-                            : mc.gameRenderer.getMainCamera().getPosition();
+                    Vec3 camPos = Minecraft.getInstance().gameRenderer.mainCamera() != null
+                            ? Minecraft.getInstance().gameRenderer.mainCamera().position()
+                            : mc.gameRenderer.mainCamera().position();
                     Vec3 entityPos = entity.position();
                     Vector3f eyeLocal = new Vector3f(
                             (float) (camPos.x - entityPos.x),
@@ -176,7 +189,7 @@ public class PaintingViewpointEntityRenderer extends EntityRenderer<PaintingView
     private void renderFloatingLabel(
             PaintingViewpointEntity entity,
             PoseStack poseStack,
-            MultiBufferSource bufferSource,
+            SceneBuffers bufferSource,
             float halfH,
             boolean activeCam,
             int observerCount,
@@ -197,14 +210,13 @@ public class PaintingViewpointEntityRenderer extends EntityRenderer<PaintingView
 
         poseStack.pushPose();
         poseStack.translate(0.0f, halfH + 0.28f, 0.0f);
-        poseStack.mulPose(this.entityRenderDispatcher.cameraOrientation());
+        poseStack.rotate(Minecraft.getInstance().gameRenderer.mainCamera().rotation());
         poseStack.scale(0.020f, -0.020f, 0.020f);
         Matrix4f mat = poseStack.last().pose();
         Font font = this.getFont();
         float x = -font.width(text) * 0.5f;
         int bgColor = (int) (Minecraft.getInstance().options.getBackgroundOpacity(0.28f) * 255.0f) << 24;
-        font.drawInBatch(text, x, 0.0f, 0xFFFFFFFF, false, mat, bufferSource,
-                Font.DisplayMode.NORMAL, bgColor, light);
+        bufferSource.collector().submitText(poseStack,x,0,text.getVisualOrderText(),false,Font.DisplayMode.NORMAL,light,0xFFFFFFFF,bgColor,0);
         poseStack.popPose();
     }
 
@@ -230,11 +242,11 @@ public class PaintingViewpointEntityRenderer extends EntityRenderer<PaintingView
     }
 
     private static void renderCornerBrackets(
-            MultiBufferSource bufferSource, PoseStack.Pose pose, Matrix4f mat,
+            SceneBuffers bufferSource, PoseStack.Pose pose, Matrix4f mat,
             float halfW, float halfH, float t, float len,
             int r, int g, int b, int alpha, int light
     ) {
-        VertexConsumer vc = bufferSource.getBuffer(RenderType.entityTranslucent(CANVAS_TEX));
+        VertexConsumer vc = bufferSource.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(CANVAS_TEX));
         // Top-left
         doubleSidedQuad(vc, pose, mat, -halfW, halfH, 0f, -halfW, halfH - t, 0f,
                 -halfW + len, halfH - t, 0f, -halfW + len, halfH, 0f, r, g, b, alpha, light);

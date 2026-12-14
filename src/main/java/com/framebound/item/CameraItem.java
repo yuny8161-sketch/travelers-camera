@@ -12,7 +12,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -35,10 +35,10 @@ public class CameraItem extends Item {
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (player.isShiftKeyDown()) {
-            if (!level.isClientSide) {
+            if (!level.isClientSide()) {
                 if (level.dimension().equals(FrameboundMod.MEMORY_WORLD_KEY) && player instanceof ServerPlayer sp) {
                     PaintingViewpointManager.cycleVisibilityForPlayer(sp);
                 } else {
@@ -47,54 +47,50 @@ public class CameraItem extends Item {
                     level.playSound(null, player.getX(), player.getY(), player.getZ(),
                             SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.7f,
                             next.isMemorySlice() ? 1.0f : 1.35f);
-                    player.displayClientMessage(
+                    player.sendOverlayMessage(
                             Component.translatable("message.framebound.camera_mode_switched",
                                     Component.translatable(next.translationKey()))
-                                    .withStyle(next.chatColor()),
-                            true
-                    );
+                                    .withStyle(next.chatColor()));
                 }
             }
-            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+            return InteractionResult.SUCCESS;
         }
 
         if (level.dimension().equals(FrameboundMod.MEMORY_WORLD_KEY)) {
-            if (!level.isClientSide) {
+            if (!level.isClientSide()) {
                 level.playSound(null, player.getX(), player.getY(), player.getZ(),
                         SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.5f, 0.6f);
-                player.displayClientMessage(
-                        Component.translatable("message.framebound.cannot_capture_in_memory").withStyle(ChatFormatting.YELLOW),
-                        true
-                );
+                player.sendOverlayMessage(
+                        Component.translatable("message.framebound.cannot_capture_in_memory").withStyle(ChatFormatting.YELLOW));
             }
-            return InteractionResultHolder.fail(stack);
+            return InteractionResult.FAIL;
         }
 
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             ClientBridge.get().onCameraRightClick(hand);
         }
-        return InteractionResultHolder.consume(stack);
+        return InteractionResult.CONSUME;
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> tooltip, TooltipFlag flag) {
         PhotoKind mode = getMode(stack);
         CameraSettings settings = getSettings(stack);
-        tooltip.add(Component.translatable("tooltip.framebound.camera.mode",
+        tooltip.accept(Component.translatable("tooltip.framebound.camera.mode",
                 Component.translatable(mode.translationKey()))
                 .withStyle(mode.chatColor()));
         var rangeTooltip = settings.circular()
                 ? Component.translatable("tooltip.framebound.camera.range_circle", settings.forwardRange())
                 : Component.translatable("tooltip.framebound.camera.range",
                         settings.forwardRange(), settings.coreRadius(), settings.horizontalAngle());
-        tooltip.add(rangeTooltip.withStyle(ChatFormatting.AQUA));
-        tooltip.add(Component.translatable("tooltip.framebound.camera.style",
+        tooltip.accept(rangeTooltip.withStyle(ChatFormatting.AQUA));
+        tooltip.accept(Component.translatable("tooltip.framebound.camera.style",
                 Component.translatable(settings.edgeStyle().translationKey()),
                 Component.translatable(settings.filter().translationKey()))
                 .withStyle(ChatFormatting.DARK_AQUA));
-        tooltip.add(Component.translatable("tooltip.framebound.camera.use").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("tooltip.framebound.camera.settings").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("tooltip.framebound.camera.zoom").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("tooltip.framebound.camera.toggle").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.accept(Component.translatable("tooltip.framebound.camera.use").withStyle(ChatFormatting.GRAY));
+        tooltip.accept(Component.translatable("tooltip.framebound.camera.settings").withStyle(ChatFormatting.GRAY));
+        tooltip.accept(Component.translatable("tooltip.framebound.camera.zoom").withStyle(ChatFormatting.GRAY));
+        tooltip.accept(Component.translatable("tooltip.framebound.camera.toggle").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

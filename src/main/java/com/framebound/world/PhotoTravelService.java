@@ -14,14 +14,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -35,18 +35,18 @@ public final class PhotoTravelService {
     }
 
     public static void enterPhoto(ServerPlayer player, PhotoMetadata photo) {
-        FrameboundSavedData savedData = FrameboundSavedData.get(player.server);
+        FrameboundSavedData savedData = FrameboundSavedData.get(player.level().getServer());
         savedData.setActiveFrame(player.getUUID(), null);
         savedData.setActiveCluster(player.getUUID(), null);
         enterPhotoInternal(player, photo, "", "");
     }
 
     public static void enterPhotoFromFrame(ServerPlayer player, PhotoMetadata photo, PhotoFrameEntity frame, boolean walk) {
-        var oldLevel = player.serverLevel();
+        var oldLevel = player.level();
         Vec3 before = player.position();
         enterPhotoFromFrame(player, photo, frame);
-        if (!walk || (player.serverLevel()==oldLevel && before.equals(player.position()))) return;
-        ServerLevel level = player.serverLevel();
+        if (!walk || (player.level()==oldLevel && before.equals(player.position()))) return;
+        ServerLevel level = player.level();
         Vec3 direction = Vec3.directionFromRotation(0, player.getYRot());
         // Check the swept footprint, including the braking distance beyond the first step.
         var path = player.getBoundingBox().expandTowards(direction.scale(1.25));
@@ -62,11 +62,11 @@ public final class PhotoTravelService {
                     || state.is(net.minecraft.world.level.block.Blocks.CACTUS)) return;
         }
         player.setDeltaMovement(direction.scale(.18));
-        player.hurtMarked = true;
+        player.syncVelocity = true;
     }
 
     public static void enterPhotoFromFrame(ServerPlayer player, PhotoMetadata photo, PhotoFrameEntity frame) {
-        MinecraftServer server = player.server;
+        MinecraftServer server = player.level().getServer();
         FrameboundSavedData savedData = FrameboundSavedData.get(server);
         Vec3 framePos = frame.position();
         if (frame.level() instanceof ServerLevel frameLevel) {
@@ -82,7 +82,7 @@ public final class PhotoTravelService {
                     ));
         }
         savedData.setActiveFrame(player.getUUID(), new FrameboundSavedData.ActiveFrameContext(
-                frame.level().dimension().location(),
+                frame.level().dimension().identifier(),
                 frame.getUUID(),
                 framePos.x,
                 framePos.y,
@@ -160,14 +160,14 @@ public final class PhotoTravelService {
             String leftNeighborTitle,
             String rightNeighborTitle
     ) {
-        MinecraftServer server = player.server;
+        MinecraftServer server = player.level().getServer();
         FrameboundSavedData savedData = FrameboundSavedData.get(server);
 
         if (photo.kind().isMemorySlice()) {
             Optional<FrameboundSavedData.MemorySlotData> slotOpt = savedData.getMemorySlot(photo.memorySlot());
             ServerLevel memoryLevel = server.getLevel(FrameboundMod.MEMORY_WORLD_KEY);
             if (slotOpt.isEmpty() || memoryLevel == null) {
-                player.displayClientMessage(Component.translatable("message.framebound.memory_missing").withStyle(ChatFormatting.RED), true);
+                player.sendOverlayMessage(Component.translatable("message.framebound.memory_missing").withStyle(ChatFormatting.RED));
                 return;
             }
             FrameboundSavedData.MemorySlotData slot = slotOpt.get();
@@ -211,14 +211,14 @@ public final class PhotoTravelService {
             ResourceKey<Level> targetKey = ResourceKey.create(Registries.DIMENSION, photo.sourceDimension());
             ServerLevel targetLevel = server.getLevel(targetKey);
             if (targetLevel == null) {
-                player.displayClientMessage(Component.translatable("message.framebound.dimension_missing").withStyle(ChatFormatting.RED), true);
+                player.sendOverlayMessage(Component.translatable("message.framebound.dimension_missing").withStyle(ChatFormatting.RED));
                 return;
             }
 
             boolean allowAir = player.isCreative() || player.isSpectator();
             Optional<Vec3> safePos = SafeTeleportHelper.findSafeSpot(targetLevel, photo.x(), photo.y(), photo.z(), allowAir);
             if (safePos.isEmpty()) {
-                player.displayClientMessage(Component.translatable("message.framebound.warp_blocked").withStyle(ChatFormatting.RED), true);
+                player.sendOverlayMessage(Component.translatable("message.framebound.warp_blocked").withStyle(ChatFormatting.RED));
                 return;
             }
 
@@ -261,7 +261,7 @@ public final class PhotoTravelService {
             return;
         }
 
-        MinecraftServer server = player.server;
+        MinecraftServer server = player.level().getServer();
         FrameboundSavedData savedData = FrameboundSavedData.get(server);
         Optional<FrameboundSavedData.MemorySlotData> toSlotOpt = savedData.getMemorySlot(neighborPhoto.memorySlot());
         ServerLevel memoryLevel = server.getLevel(FrameboundMod.MEMORY_WORLD_KEY);
@@ -289,7 +289,7 @@ public final class PhotoTravelService {
 
         Vec3 framePos = neighbor.position();
         savedData.setActiveFrame(player.getUUID(), new FrameboundSavedData.ActiveFrameContext(
-                neighbor.level().dimension().location(),
+                neighbor.level().dimension().identifier(),
                 neighbor.getUUID(),
                 framePos.x,
                 framePos.y,
@@ -320,16 +320,16 @@ public final class PhotoTravelService {
     }
 
     public static void returnToOrigin(ServerPlayer player, Component feedback) {
-        MinecraftServer server = player.server;
+        MinecraftServer server = player.level().getServer();
         FrameboundSavedData savedData = FrameboundSavedData.get(server);
-        boolean inMemoryWorld = player.serverLevel().dimension().equals(FrameboundMod.MEMORY_WORLD_KEY);
+        boolean inMemoryWorld = player.level().dimension().equals(FrameboundMod.MEMORY_WORLD_KEY);
         Optional<FrameboundSavedData.ReturnAnchor> anchorOpt = savedData.getReturnAnchor(player.getUUID());
         FrameboundSavedData.ReturnAnchor validAnchor = (anchorOpt.isPresent()
                 && isValidReturnDimension(anchorOpt.get().dimension()))
                 ? anchorOpt.get()
                 : null;
         if (validAnchor == null && !inMemoryWorld) {
-            player.displayClientMessage(Component.translatable("message.framebound.no_return_anchor").withStyle(ChatFormatting.YELLOW), true);
+            player.sendOverlayMessage(Component.translatable("message.framebound.no_return_anchor").withStyle(ChatFormatting.YELLOW));
             return;
         }
 
@@ -408,7 +408,7 @@ public final class PhotoTravelService {
 
         if (dest != null && returnRippleFrame == null && frameCtxOpt.isPresent()) {
             var ctx = frameCtxOpt.get();
-            if (ctx.wallDimension().equals(targetLevel.dimension().location())
+            if (ctx.wallDimension().equals(targetLevel.dimension().identifier())
                     && dest.distanceToSqr(ctx.frameX(), ctx.frameY(), ctx.frameZ()) < 64) {
                 returnRippleFrame = GalleryLinkService.findFrameByUuid(server, ctx.wallDimension(),
                         ctx.frameEntityId(), ctx.frameX(), ctx.frameY(), ctx.frameZ());
@@ -458,7 +458,7 @@ public final class PhotoTravelService {
         }
 
         if (feedback != null) {
-            player.displayClientMessage(feedback, true);
+            player.sendOverlayMessage(feedback);
         }
     }
 
@@ -482,15 +482,15 @@ public final class PhotoTravelService {
     }
 
     public static void syncPlayerStateOnJoin(ServerPlayer player) {
-        FrameboundSavedData savedData = FrameboundSavedData.get(player.server);
-        boolean inMemoryWorld = player.serverLevel().dimension().equals(FrameboundMod.MEMORY_WORLD_KEY);
+        FrameboundSavedData savedData = FrameboundSavedData.get(player.level().getServer());
+        boolean inMemoryWorld = player.level().dimension().equals(FrameboundMod.MEMORY_WORLD_KEY);
         Optional<FrameboundSavedData.ReturnAnchor> anchor = savedData.getReturnAnchor(player.getUUID());
         boolean hasReturn = (anchor.isPresent() && isValidReturnDimension(anchor.get().dimension())) || inMemoryWorld;
         String originSummary = (anchor.isPresent() && isValidReturnDimension(anchor.get().dimension()))
                 ? anchor.get().summary() : "";
         ServerPlayNetworking.send(player, new ReturnStatusPayload(hasReturn, originSummary));
 
-        if (player.serverLevel().dimension().equals(FrameboundMod.MEMORY_WORLD_KEY)) {
+        if (player.level().dimension().equals(FrameboundMod.MEMORY_WORLD_KEY)) {
             Optional<FrameboundSavedData.ClusterIslandHit> clusterHit = savedData.findClusterIslandAt(
                     player.blockPosition().getX(), player.blockPosition().getZ());
             if (clusterHit.isPresent()) {
@@ -505,7 +505,7 @@ public final class PhotoTravelService {
                             savedData, hit.cluster(), hit.islandIndex(), slot, slot.title, false));
                     net.minecraft.world.level.ChunkPos pChunk = player.chunkPosition();
                     ChunkLightingHelper.queueRegionRepair(
-                            pChunk.x - 6, pChunk.x + 6, pChunk.z - 6, pChunk.z + 6);
+                            pChunk.x() - 6, pChunk.x() + 6, pChunk.z() - 6, pChunk.z() + 6);
                     PaintingViewpointManager.syncForPlayer(player);
                     PaintingCreatureManager.syncForPlayer(player);
                     return;
@@ -527,7 +527,7 @@ public final class PhotoTravelService {
                             slot.minZ >> 4, slot.maxZ >> 4
                     );
                 }
-                ServerPlayNetworking.send(player, buildAtmospherePayload(player.server, player, slot, slot.title, false));
+                ServerPlayNetworking.send(player, buildAtmospherePayload(player.level().getServer(), player, slot, slot.title, false));
                 PaintingViewpointManager.syncForPlayer(player);
                 PaintingCreatureManager.syncForPlayer(player);
                 return;
@@ -779,8 +779,8 @@ public final class PhotoTravelService {
         }
     }
 
-    public static boolean isValidReturnDimension(ResourceLocation dim) {
-        return dim != null && !dim.equals(FrameboundMod.MEMORY_WORLD_KEY.location());
+    public static boolean isValidReturnDimension(Identifier dim) {
+        return dim != null && !dim.equals(FrameboundMod.MEMORY_WORLD_KEY.identifier());
     }
 
     private record FallbackSpawn(ServerLevel level, Vec3 pos, float yaw, float pitch) {
@@ -792,17 +792,17 @@ public final class PhotoTravelService {
             boolean allowAir
     ) {
         ServerLevel fallbackLevel = server.overworld();
-        BlockPos spawnPos = fallbackLevel.getSharedSpawnPos();
-        float spawnYaw = fallbackLevel.getSharedSpawnAngle();
+        BlockPos spawnPos = fallbackLevel.getRespawnData().pos();
+        float spawnYaw = fallbackLevel.getRespawnData().yaw();
 
-        BlockPos respawnPos = player.getRespawnPosition();
-        ResourceKey<Level> respawnDim = player.getRespawnDimension();
+        BlockPos respawnPos = player.getRespawnConfig()==null ? null : player.getRespawnConfig().respawnData().pos();
+        ResourceKey<Level> respawnDim = player.getRespawnConfig()==null ? null : player.getRespawnConfig().respawnData().dimension();
         if (respawnPos != null && respawnDim != null && !respawnDim.equals(FrameboundMod.MEMORY_WORLD_KEY)) {
             ServerLevel respawnLevel = server.getLevel(respawnDim);
             if (respawnLevel != null) {
                 fallbackLevel = respawnLevel;
                 spawnPos = respawnPos;
-                spawnYaw = player.getRespawnAngle();
+                spawnYaw = player.getRespawnConfig().respawnData().yaw();
             }
         }
 
@@ -819,12 +819,12 @@ public final class PhotoTravelService {
 
     private static void recordOrigin(ServerPlayer player, FrameboundSavedData savedData) {
         String summary = String.format("%s (%d, %d, %d)",
-                player.serverLevel().dimension().location().getPath(),
+                player.level().dimension().identifier().getPath(),
                 player.blockPosition().getX(),
                 player.blockPosition().getY(),
                 player.blockPosition().getZ());
         savedData.recordDeparture(player.getUUID(), new FrameboundSavedData.ReturnAnchor(
-                player.serverLevel().dimension().location(),
+                player.level().dimension().identifier(),
                 player.getX(),
                 player.getY(),
                 player.getZ(),
@@ -836,16 +836,16 @@ public final class PhotoTravelService {
 
     private static void teleportPlayer(ServerPlayer player, ServerLevel targetLevel, Vec3 pos, float yaw, float pitch) {
         player.fallDistance = 0.0f;
-        if (player.serverLevel() == targetLevel) {
-            player.teleportTo(targetLevel, pos.x, pos.y, pos.z, Set.of(), yaw, pitch);
+        if (player.level() == targetLevel) {
+            player.teleportTo(targetLevel, pos.x, pos.y, pos.z, Set.of(), yaw, pitch, true);
         } else {
-            player.changeDimension(new DimensionTransition(
+            player.teleport(new TeleportTransition(
                     targetLevel,
                     pos,
                     Vec3.ZERO,
                     yaw,
                     pitch,
-                    DimensionTransition.DO_NOTHING
+                    TeleportTransition.DO_NOTHING
             ));
         }
     }

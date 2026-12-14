@@ -276,7 +276,7 @@ public final class BridgeRailwayHelper {
                 kind = RailKind.STATION_BRAKE;
             } else if (i == 1 || i == count - 2 || isCurvedShape(shape)) {
                 kind = RailKind.NORMAL;
-            } else if (shape.isAscending() || i == 2 || i == count - 3 || (i % 6 == 0)) {
+            } else if (shape.isSlope() || i == 2 || i == count - 3 || (i % 6 == 0)) {
                 kind = RailKind.POWERED_BOOSTER;
             } else {
                 kind = RailKind.NORMAL;

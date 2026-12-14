@@ -8,13 +8,13 @@ import com.framebound.world.HandMotion;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import com.framebound.client.render.SceneBuffers;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
@@ -24,10 +24,10 @@ import net.minecraft.world.item.ItemStack;
 import java.util.UUID;
 
 public final class HeldGearClient {
-    private static final ResourceLocation BODY = asset("item/album_body");
-    private static final ResourceLocation COVER = asset("item/album_cover");
-    private static final ResourceLocation CLASP = asset("item/album_clasp");
-    private static final ResourceLocation PAPER = asset("textures/entity/open_album.png");
+    private static final Identifier BODY = asset("item/album_body");
+    private static final Identifier COVER = asset("item/album_cover");
+    private static final Identifier CLASP = asset("item/album_clasp");
+    private static final Identifier PAPER = asset("textures/entity/open_album.png");
     private static HeldGearClient action;
     private static boolean waitRelease;
     private static long finderOpened;
@@ -37,12 +37,12 @@ public final class HeldGearClient {
     private UUID photo;
     private boolean clicked, turned, queuedShot;
 
-    private static ResourceLocation asset(String path) {
-        return ResourceLocation.fromNamespaceAndPath("framebound", path);
+    private static Identifier asset(String path) {
+        return Identifier.fromNamespaceAndPath("framebound", path);
     }
 
     public static void register() {
-        ModelLoadingPlugin.register(context -> context.addModels(BODY,COVER,CLASP));
+        net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry.register(ctx -> new com.framebound.client.gui.AlbumPicture());
     }
 
     private HeldGearClient(InteractionHand hand, boolean camera, ItemStack stack) {
@@ -59,15 +59,15 @@ public final class HeldGearClient {
 
     public static void begin(InteractionHand hand, boolean camera) {
         var mc=Minecraft.getInstance();
-        if (mc.player==null || mc.screen!=null || action!=null || CameraViewfinderClient.isPanoramaCapturing()
+        if (mc.player==null || mc.gui.screen()!=null || action!=null || CameraViewfinderClient.isPanoramaCapturing()
                 || PhotoEntryTransitionClient.busy()) return;
         if (camera && CameraViewfinderClient.isActive()) {
             CameraViewfinderClient.onCameraRightClick(hand);
             return;
         }
-        if (!mc.options.getCameraType().isFirstPerson() || mc.options.hideGui) {
+        if (!mc.options.getCameraType().isFirstPerson()) {
             if (camera) { waitRelease=true; CameraViewfinderClient.onCameraRightClick(hand); }
-            else mc.setScreen(new AlbumScreen(hand));
+            else mc.gui.setScreen(new AlbumScreen(hand));
             return;
         }
         action=new HeldGearClient(hand,camera,mc.player.getItemInHand(hand));
@@ -99,7 +99,7 @@ public final class HeldGearClient {
         var a=action;
         if (a==null) return;
         var p=mc.player;
-        if (p==null || !p.isAlive() || mc.screen!=null || mc.level==null || CameraViewfinderClient.isPanoramaCapturing()
+        if (p==null || !p.isAlive() || mc.gui.screen()!=null || mc.level==null || CameraViewfinderClient.isPanoramaCapturing()
                 || PhotoEntryTransitionClient.active() || TravelClient.playing() || !mc.options.getCameraType().isFirstPerson()
                 || !p.getItemInHand(a.hand).is(a.camera?ModItems.CAMERA:ModItems.TRAVELER_ALBUM)
                 || (a.camera && (p.isShiftKeyDown() || MemoryAtmosphereClient.isInMemoryWorld(mc.level)))) {
@@ -121,10 +121,10 @@ public final class HeldGearClient {
             finderOpened=now;
             CameraViewfinderClient.onCameraRightClick(a.hand);
             if (a.queuedShot && CameraViewfinderClient.isActive()) CameraViewfinderClient.onCameraRightClick(a.hand);
-        } else mc.setScreen(AlbumScreen.alreadyOpen(a.hand));
+        } else mc.gui.setScreen(AlbumScreen.alreadyOpen(a.hand));
     }
 
-    public static void finderVeil(GuiGraphics g) {
+    public static void finderVeil(GuiGraphicsExtractor g) {
         long now=Util.getMillis();
         float strength;
         if (action!=null && action.camera) strength=(now-action.start-HandMotion.AIM_MS+95)/95f;
@@ -133,10 +133,10 @@ public final class HeldGearClient {
         if (strength>0) g.fill(0,0,g.guiWidth(),g.guiHeight(),(Math.round(Math.min(1,strength)*236)<<24)|0x101821);
     }
 
-    public static boolean draw(PoseStack pose, MultiBufferSource.BufferSource buffers, int light) {
+    public static boolean draw(PoseStack pose, SceneBuffers buffers, int light) {
         var a=action;
         var mc=Minecraft.getInstance();
-        if (a==null || mc.player==null || mc.screen!=null || CameraViewfinderClient.isPanoramaCapturing()
+        if (a==null || mc.player==null || mc.gui.screen()!=null || CameraViewfinderClient.isPanoramaCapturing()
                 || !mc.options.getCameraType().isFirstPerson()) return false;
         var stack=mc.player.getItemInHand(a.hand);
         if (!stack.is(a.camera?ModItems.CAMERA:ModItems.TRAVELER_ALBUM)) return false;
@@ -145,26 +145,28 @@ public final class HeldGearClient {
         var m=a.camera?HandMotion.aim(time,side):HandMotion.read(time,side);
         pose.pushPose();
         pose.translate(m.x(),m.y(),m.z());
-        pose.mulPose(Axis.XP.rotationDegrees(m.pitch()));
-        pose.mulPose(Axis.YP.rotationDegrees(m.yaw()));
-        pose.mulPose(Axis.ZP.rotationDegrees(m.roll()));
+        pose.rotate(Axis.XP.rotationDegrees(m.pitch()));
+        pose.rotate(Axis.YP.rotationDegrees(m.yaw()));
+        pose.rotate(Axis.ZP.rotationDegrees(m.roll()));
         pose.scale(m.scale(),m.scale(),m.scale());
         if (a.camera) {
-            mc.getItemRenderer().renderStatic(stack,ItemDisplayContext.NONE,light,OverlayTexture.NO_OVERLAY,
-                    pose,buffers,mc.level,0);
+            part(null,stack,pose,buffers,light);
         } else drawBook(stack,pose,buffers,light,m.latch(),m.opening(),a.photo);
         pose.popPose();
-        buffers.endBatch();
+        
         return true;
     }
 
-    private static void part(ResourceLocation model,ItemStack stack,PoseStack pose,MultiBufferSource buffers,int light) {
+    private static void part(Identifier model,ItemStack stack,PoseStack pose,SceneBuffers buffers,int light) {
         var mc=Minecraft.getInstance();
-        mc.getItemRenderer().render(stack,ItemDisplayContext.NONE,false,pose,buffers,light,
-                OverlayTexture.NO_OVERLAY,mc.getModelManager().getModel(model));
+        var renderState=new net.minecraft.client.renderer.item.ItemStackRenderState();
+        var item=stack.copy();
+        if(model!=null) item.set(net.minecraft.core.component.DataComponents.ITEM_MODEL,model.withPath(model.getPath().substring(5)));
+        mc.getItemModelResolver().updateForTopItem(renderState,item,ItemDisplayContext.NONE,mc.level,mc.player,0);
+        renderState.submit(pose,buffers.collector(),light,OverlayTexture.NO_OVERLAY,0);
     }
 
-    public static void drawBook(ItemStack stack,PoseStack pose,MultiBufferSource buffers,int light,
+    public static void drawBook(ItemStack stack,PoseStack pose,SceneBuffers buffers,int light,
                                 float latch,float opening,UUID photo) {
         part(BODY,stack,pose,buffers,light);
         pose.pushPose();
@@ -188,13 +190,13 @@ public final class HeldGearClient {
 
     private static void hinge(PoseStack pose,float x,float z,float degrees) {
         pose.translate((x-8)/16,0,(z-8)/16);
-        pose.mulPose(Axis.YP.rotationDegrees(degrees));
+        pose.rotate(Axis.YP.rotationDegrees(degrees));
         pose.translate((8-x)/16,0,(8-z)/16);
     }
 
-    private static void sheet(PoseStack pose,MultiBufferSource buffers,int light,ResourceLocation tex,
+    private static void sheet(PoseStack pose,SceneBuffers buffers,int light,Identifier tex,
                               float left,float right,float bottom,float top,float z,int u,int v,int endU,int endV) {
-        var vc=buffers.getBuffer(RenderType.entityTranslucent(tex));
+        var vc=buffers.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(tex));
         for (int i=0;i<4;i++) {
             boolean first=i<2, high=i==0 || i==3;
             vc.addVertex(pose.last().pose(),((first?left:right)-8)/16,((high?top:bottom)-8)/16,(z-8)/16)

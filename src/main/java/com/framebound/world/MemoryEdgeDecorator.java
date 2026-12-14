@@ -35,103 +35,103 @@ public final class MemoryEdgeDecorator {
 
             if (isNetherBiome(biome)) {
                 return new EdgePalette(
-                        Blocks.RED_STAINED_GLASS.defaultBlockState(),
-                        Blocks.ORANGE_STAINED_GLASS.defaultBlockState(),
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.RED).defaultBlockState(),
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.ORANGE).defaultBlockState(),
                         Blocks.BLACKSTONE.defaultBlockState(),
                         Blocks.SOUL_LANTERN.defaultBlockState(),
                         Blocks.SHROOMLIGHT.defaultBlockState(),
-                        Blocks.ORANGE_STAINED_GLASS.defaultBlockState()
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.ORANGE).defaultBlockState()
                 );
             }
             if (isEndBiome(biome)) {
                 return new EdgePalette(
-                        Blocks.PURPLE_STAINED_GLASS.defaultBlockState(),
-                        Blocks.MAGENTA_STAINED_GLASS.defaultBlockState(),
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.PURPLE).defaultBlockState(),
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.MAGENTA).defaultBlockState(),
                         Blocks.OBSIDIAN.defaultBlockState(),
                         Blocks.END_ROD.defaultBlockState().setValue(EndRodBlock.FACING, Direction.UP),
                         Blocks.AMETHYST_CLUSTER.defaultBlockState(),
-                        Blocks.PURPLE_STAINED_GLASS.defaultBlockState()
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.PURPLE).defaultBlockState()
                 );
             }
 
             if (biome.contains("cherry") || biome.contains("flower") || biome.contains("meadow")) {
                 return new EdgePalette(
-                        Blocks.WHITE_STAINED_GLASS.defaultBlockState(),
-                        Blocks.PINK_STAINED_GLASS.defaultBlockState(),
-                        Blocks.WHITE_WOOL.defaultBlockState(),
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.WHITE).defaultBlockState(),
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.PINK).defaultBlockState(),
+                        Blocks.WOOL.white().defaultBlockState(),
                         Blocks.LANTERN.defaultBlockState(),
                         Blocks.CHERRY_LEAVES.defaultBlockState(),
-                        Blocks.PINK_STAINED_GLASS.defaultBlockState()
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.PINK).defaultBlockState()
                 );
             }
             if (biome.contains("snow") || biome.contains("ice") || biome.contains("frozen")
                     || biome.contains("peaks") || biome.contains("jagged") || biome.contains("grove")) {
                 return new EdgePalette(
-                        Blocks.WHITE_STAINED_GLASS.defaultBlockState(),
-                        Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState(),
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.WHITE).defaultBlockState(),
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.LIGHT_BLUE).defaultBlockState(),
                         Blocks.SNOW_BLOCK.defaultBlockState(),
                         Blocks.SOUL_LANTERN.defaultBlockState(),
                         Blocks.END_ROD.defaultBlockState().setValue(EndRodBlock.FACING, Direction.UP),
-                        Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState()
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.LIGHT_BLUE).defaultBlockState()
                 );
             }
             if (biome.contains("ocean") || biome.contains("river") || biome.contains("beach") || biome.contains("coast")) {
                 return new EdgePalette(
-                        Blocks.WHITE_STAINED_GLASS.defaultBlockState(),
-                        Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState(),
-                        Blocks.CYAN_STAINED_GLASS.defaultBlockState(),
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.WHITE).defaultBlockState(),
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.LIGHT_BLUE).defaultBlockState(),
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.CYAN).defaultBlockState(),
                         Blocks.SEA_LANTERN.defaultBlockState(),
                         Blocks.END_ROD.defaultBlockState().setValue(EndRodBlock.FACING, Direction.UP),
-                        Blocks.CYAN_STAINED_GLASS.defaultBlockState()
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.CYAN).defaultBlockState()
                 );
             }
             if ((tod >= 11800 && tod <= 13800) || tod >= 22500) {
                 return new EdgePalette(
-                        Blocks.WHITE_STAINED_GLASS.defaultBlockState(),
-                        Blocks.ORANGE_STAINED_GLASS.defaultBlockState(),
-                        Blocks.YELLOW_STAINED_GLASS.defaultBlockState(),
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.WHITE).defaultBlockState(),
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.ORANGE).defaultBlockState(),
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.YELLOW).defaultBlockState(),
                         Blocks.LANTERN.defaultBlockState(),
                         Blocks.GLOWSTONE.defaultBlockState(),
-                        Blocks.ORANGE_STAINED_GLASS.defaultBlockState()
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.ORANGE).defaultBlockState()
                 );
             }
             if (tod > 13800 && tod < 22500) {
                 return new EdgePalette(
-                        Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState(),
-                        Blocks.BLUE_STAINED_GLASS.defaultBlockState(),
-                        Blocks.PURPLE_STAINED_GLASS.defaultBlockState(),
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.LIGHT_BLUE).defaultBlockState(),
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.BLUE).defaultBlockState(),
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.PURPLE).defaultBlockState(),
                         Blocks.SOUL_LANTERN.defaultBlockState(),
                         Blocks.AMETHYST_CLUSTER.defaultBlockState(),
-                        Blocks.BLUE_STAINED_GLASS.defaultBlockState()
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.BLUE).defaultBlockState()
                 );
             }
             if (biome.contains("desert") || biome.contains("badlands") || biome.contains("savanna")) {
                 return new EdgePalette(
-                        Blocks.WHITE_STAINED_GLASS.defaultBlockState(),
-                        Blocks.YELLOW_STAINED_GLASS.defaultBlockState(),
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.WHITE).defaultBlockState(),
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.YELLOW).defaultBlockState(),
                         Blocks.SMOOTH_SANDSTONE.defaultBlockState(),
                         Blocks.LANTERN.defaultBlockState(),
                         Blocks.GLOWSTONE.defaultBlockState(),
-                        Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState()
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.LIGHT_BLUE).defaultBlockState()
                 );
             }
             if (rainLevel > 0.25f) {
                 return new EdgePalette(
-                        Blocks.LIGHT_GRAY_STAINED_GLASS.defaultBlockState(),
-                        Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState(),
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.LIGHT_GRAY).defaultBlockState(),
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.LIGHT_BLUE).defaultBlockState(),
                         Blocks.CALCITE.defaultBlockState(),
                         Blocks.SOUL_LANTERN.defaultBlockState(),
                         Blocks.END_ROD.defaultBlockState().setValue(EndRodBlock.FACING, Direction.UP),
-                        Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState()
+                        Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.LIGHT_BLUE).defaultBlockState()
                 );
             }
             return new EdgePalette(
-                    Blocks.WHITE_STAINED_GLASS.defaultBlockState(),
-                    Blocks.LIGHT_GRAY_STAINED_GLASS.defaultBlockState(),
+                    Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.WHITE).defaultBlockState(),
+                    Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.LIGHT_GRAY).defaultBlockState(),
                     Blocks.CALCITE.defaultBlockState(),
                     Blocks.LANTERN.defaultBlockState(),
                     Blocks.END_ROD.defaultBlockState().setValue(EndRodBlock.FACING, Direction.UP),
-                    Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState()
+                    Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.LIGHT_BLUE).defaultBlockState()
             );
         }
     }
@@ -274,9 +274,9 @@ public final class MemoryEdgeDecorator {
         double wave = Math.sin(targetX * 0.16 + targetZ * 0.11) + Math.cos(targetX * 0.08 - targetZ * 0.14);
         int hash = mixHash(targetX, targetZ);
 
-        BlockState pink = Blocks.PINK_STAINED_GLASS.defaultBlockState();
-        BlockState white = Blocks.WHITE_STAINED_GLASS.defaultBlockState();
-        BlockState magenta = Blocks.MAGENTA_STAINED_GLASS.defaultBlockState();
+        BlockState pink = Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.PINK).defaultBlockState();
+        BlockState white = Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.WHITE).defaultBlockState();
+        BlockState magenta = Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.MAGENTA).defaultBlockState();
         BlockState leaves = Blocks.CHERRY_LEAVES.defaultBlockState();
 
         if (adjacentIsWater && signedDist >= -2.5f) {
@@ -296,13 +296,13 @@ public final class MemoryEdgeDecorator {
         if (signedDist <= -2.0f && signedDist >= -7.5f && (hash & 15) == 0) {
             int petalY = topY + 2 + ((hash >>> 4) & 3);
             setBlockIfAir(dstChunk, memoryLevel, lx, petalY, lz,
-                    (hash & 32) == 0 ? leaves : Blocks.PINK_STAINED_GLASS_PANE.defaultBlockState(), observedBounds);
+                    (hash & 32) == 0 ? leaves : Blocks.STAINED_GLASS_PANE.pink().defaultBlockState(), observedBounds);
         }
 
         if (signedDist >= -3.0f && signedDist < -2.0f
                 && (Math.floorMod(targetX, 20) == 0 || Math.floorMod(targetZ, 20) == 0)) {
             placePostLight(dstChunk, memoryLevel, lx, topY + 1, lz,
-                    Blocks.WHITE_WOOL.defaultBlockState(),
+                    Blocks.WOOL.white().defaultBlockState(),
                     Blocks.LANTERN.defaultBlockState(),
                     leaves,
                     observedBounds);
@@ -400,7 +400,7 @@ public final class MemoryEdgeDecorator {
             BlockState state,
             int[] observedBounds
     ) {
-        if (y < memoryLevel.getMinBuildHeight() || y >= memoryLevel.getMaxBuildHeight()) {
+        if (y < memoryLevel.getMinY() || y >= memoryLevel.getMaxY() + 1) {
             return;
         }
         int sectionIdx = dstChunk.getSectionIndex(y);
@@ -482,42 +482,16 @@ public final class MemoryEdgeDecorator {
             return null;
         }
         if (isEndBiome(biomeId)) {
-            return new DimensionType(
-                    OptionalLong.of(6000L),
-                    false,
-                    false,
-                    false,
-                    false,
-                    base.coordinateScale(),
-                    base.bedWorks(),
-                    base.respawnAnchorWorks(),
-                    base.minY(),
-                    base.height(),
-                    base.logicalHeight(),
-                    base.infiniburn(),
-                    BuiltinDimensionTypes.END_EFFECTS,
-                    0.0f,
-                    base.monsterSettings()
-            );
+            return new DimensionType(true, false, false, false, base.coordinateScale(),
+                    base.minY(), base.height(), base.logicalHeight(), base.infiniburn(), 0f,base.monsterSettings(),
+                    DimensionType.Skybox.END,net.minecraft.world.level.CardinalLighting.Type.DEFAULT,
+                    base.attributes(), base.timelines(), base.defaultClock());
         }
         if (isNetherBiome(biomeId)) {
-            return new DimensionType(
-                    OptionalLong.of(18000L),
-                    false,
-                    false,
-                    true,
-                    false,
-                    base.coordinateScale(),
-                    base.bedWorks(),
-                    base.respawnAnchorWorks(),
-                    base.minY(),
-                    base.height(),
-                    base.logicalHeight(),
-                    base.infiniburn(),
-                    BuiltinDimensionTypes.NETHER_EFFECTS,
-                    0.1f,
-                    base.monsterSettings()
-            );
+            return new DimensionType(true, false, false, false, base.coordinateScale(),
+                    base.minY(), base.height(), base.logicalHeight(), base.infiniburn(), .1f,base.monsterSettings(),
+                    DimensionType.Skybox.NONE,net.minecraft.world.level.CardinalLighting.Type.NETHER,
+                    base.attributes(), base.timelines(), base.defaultClock());
         }
         return null;
     }
@@ -552,9 +526,9 @@ public final class MemoryEdgeDecorator {
         }
         if (inWaterBand) {
             if (edgeStyle == EdgeStyle.CHERRY_VEIL) {
-                return Blocks.PINK_STAINED_GLASS.defaultBlockState();
+                return Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.PINK).defaultBlockState();
             }
-            return palette != null ? palette.waterMist() : Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState();
+            return palette != null ? palette.waterMist() : Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.LIGHT_BLUE).defaultBlockState();
         }
         int hash = mixHash(targetX * 31 + y * 17, targetZ * 31 - y * 13);
         if (isNetherBiome(biomeId)) {
@@ -586,7 +560,7 @@ public final class MemoryEdgeDecorator {
         return switch (edgeStyle) {
             case CHERRY_VEIL -> {
                 if (depthBelowTop < 3) {
-                    yield ((hash & 3) == 0 ? Blocks.WHITE_CONCRETE : Blocks.CALCITE).defaultBlockState();
+                    yield ((hash & 3) == 0 ? Blocks.CONCRETE.white() : Blocks.CALCITE).defaultBlockState();
                 } else if (y >= 0) {
                     yield ((hash & 3) == 0 ? Blocks.CALCITE : Blocks.SMOOTH_STONE).defaultBlockState();
                 } else {
@@ -654,8 +628,8 @@ public final class MemoryEdgeDecorator {
             IntPredicate skipY,
             String biomeId
     ) {
-        int minBuild = memoryLevel.getMinBuildHeight();
-        int maxBuild = memoryLevel.getMaxBuildHeight() - 1;
+        int minBuild = memoryLevel.getMinY();
+        int maxBuild = memoryLevel.getMaxY() + 1 - 1;
         int topY = Math.min(maxBuild, Math.max(solidTopY, waterTopY));
         int bottomY = Math.max(minBuild, shellBottomY);
         if (bottomY > topY) {

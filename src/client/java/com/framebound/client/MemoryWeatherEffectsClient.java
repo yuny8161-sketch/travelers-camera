@@ -10,7 +10,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.vehicle.AbstractMinecart;
+import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -26,15 +26,15 @@ import java.util.Locale;
  */
 public final class MemoryWeatherEffectsClient {
     private static final DustParticleOptions SAND_DUST =
-            new DustParticleOptions(new Vector3f(0.84f, 0.69f, 0.45f), 1.35f);
+            new DustParticleOptions(net.minecraft.util.ARGB.colorFromFloat(1f,0.84f, 0.69f, 0.45f), 1.35f);
     private static final DustParticleOptions MINECART_GOLD_SPARK =
-            new DustParticleOptions(new Vector3f(0.98f, 0.83f, 0.42f), 0.95f);
+            new DustParticleOptions(net.minecraft.util.ARGB.colorFromFloat(1f,0.98f, 0.83f, 0.42f), 0.95f);
     private static final DustParticleOptions FIREFLY_GLOW =
-            new DustParticleOptions(new Vector3f(0.76f, 0.98f, 0.44f), 1.15f);
+            new DustParticleOptions(net.minecraft.util.ARGB.colorFromFloat(1f,0.76f, 0.98f, 0.44f), 1.15f);
     private static final DustParticleOptions CRIMSON_SPORE_GLOW =
-            new DustParticleOptions(new Vector3f(0.96f, 0.36f, 0.28f), 1.05f);
+            new DustParticleOptions(net.minecraft.util.ARGB.colorFromFloat(1f,0.96f, 0.36f, 0.28f), 1.05f);
     private static final DustParticleOptions WARPED_SPORE_GLOW =
-            new DustParticleOptions(new Vector3f(0.30f, 0.90f, 0.86f), 1.05f);
+            new DustParticleOptions(net.minecraft.util.ARGB.colorFromFloat(1f,0.30f, 0.90f, 0.86f), 1.05f);
 
     private static int lightningCooldownTicks = 120;
     private static int pendingThunderTicks = -1;
@@ -60,7 +60,7 @@ public final class MemoryWeatherEffectsClient {
 
         WeatherMode mode = MemoryAtmosphereClient.getWeatherMode();
         float thunderLevel = MemoryAtmosphereClient.getThunderLevel();
-        RandomSource rand = mc.level.random;
+        RandomSource rand = mc.level.getRandom();
         double px = mc.player.getX();
         double py = mc.player.getY();
         double pz = mc.player.getZ();

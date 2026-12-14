@@ -9,10 +9,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.Containers;
+
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
+
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -28,7 +28,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
+
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -39,8 +39,8 @@ import net.minecraft.world.phys.shapes.Shapes;
  * so friends in multiplayer can browse and enter shared scenery together.
  */
 public class AlbumStandBlock extends BaseEntityBlock {
-    public static final MapCodec<AlbumStandBlock> CODEC = simpleCodec(AlbumStandBlock::new);
-    public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+
+    public static final net.minecraft.world.level.block.state.properties.EnumProperty<net.minecraft.core.Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty HAS_ALBUM = BooleanProperty.create("has_album");
 
     public static final double DESK_Y = 11.5;
@@ -85,10 +85,7 @@ public class AlbumStandBlock extends BaseEntityBlock {
                 .setValue(HAS_ALBUM, false));
     }
 
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
-    }
+
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
@@ -128,7 +125,7 @@ public class AlbumStandBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected ItemInteractionResult useItemOn(
+    protected InteractionResult useItemOn(
             ItemStack stack,
             BlockState state,
             Level level,
@@ -139,21 +136,19 @@ public class AlbumStandBlock extends BaseEntityBlock {
     ) {
         if (level.getBlockEntity(pos) instanceof AlbumStandBlockEntity stand && !stand.hasAlbum()
                 && stack.is(ModItems.TRAVELER_ALBUM)) {
-            if (!level.isClientSide) {
+            if (!level.isClientSide()) {
                 stand.setAlbumStack(stack.copyWithCount(1));
                 if (!player.getAbilities().instabuild) {
                     stack.shrink(1);
                 }
                 level.setBlock(pos, state.setValue(HAS_ALBUM, true), Block.UPDATE_ALL);
                 level.playSound(null, pos, SoundEvents.BOOK_PUT, SoundSource.BLOCKS, 1.0f, 1.0f);
-                player.displayClientMessage(
-                        Component.translatable("message.framebound.stand_album_placed").withStyle(ChatFormatting.GOLD),
-                        true
-                );
+                player.sendOverlayMessage(
+                        Component.translatable("message.framebound.stand_album_placed").withStyle(ChatFormatting.GOLD));
             }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+            return InteractionResult.SUCCESS;
         }
-        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        return InteractionResult.TRY_WITH_EMPTY_HAND;
     }
 
     @Override
@@ -168,43 +163,29 @@ public class AlbumStandBlock extends BaseEntityBlock {
             return InteractionResult.PASS;
         }
         if (!stand.hasAlbum()) {
-            if (!level.isClientSide) {
-                player.displayClientMessage(
-                        Component.translatable("message.framebound.stand_empty").withStyle(ChatFormatting.GRAY),
-                        true
-                );
+            if (!level.isClientSide()) {
+                player.sendOverlayMessage(
+                        Component.translatable("message.framebound.stand_empty").withStyle(ChatFormatting.GRAY));
             }
-            return InteractionResult.sidedSuccess(level.isClientSide);
+            return InteractionResult.SUCCESS;
         }
 
         if (player.isShiftKeyDown()) {
-            if (!level.isClientSide) {
+            if (!level.isClientSide()) {
                 ItemStack removed = stand.takeAlbumStack();
                 level.setBlock(pos, state.setValue(HAS_ALBUM, false), Block.UPDATE_ALL);
                 if (!removed.isEmpty() && !player.getInventory().add(removed)) {
-                    player.drop(removed, false);
+                    player.drop(removed, false, net.minecraft.util.Prediction.SERVER_ONLY);
                 }
                 level.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.7f, 1.0f);
             }
-            return InteractionResult.sidedSuccess(level.isClientSide);
+            return InteractionResult.SUCCESS;
         }
 
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             ClientBridge.get().openStandAlbum(pos);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.SUCCESS;
     }
 
-    @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock())) {
-            if (!level.isClientSide && level.getBlockEntity(pos) instanceof AlbumStandBlockEntity stand && stand.hasAlbum()) {
-                ItemStack dropped = stand.takeAlbumStack();
-                if (!dropped.isEmpty()) {
-                    Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.6, pos.getZ() + 0.5, dropped);
-                }
-            }
-            super.onRemove(state, level, pos, newState, movedByPiston);
-        }
-    }
 }

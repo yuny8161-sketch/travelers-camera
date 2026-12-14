@@ -21,7 +21,7 @@ final class LensPreview {
             out vec4 outputColor;
 
             float radius(ivec2 p) {
-                float d = texelFetch(depthMap, p, 0).r;
+                float d = 1.0 - texelFetch(depthMap, p, 0).r;
                 float z = .05 * farPlane / (farPlane * (1.0-d) + .05*d);
                 float blur = scale * max(0.0, abs(z-focus)-tolerance) / z;
                 return sign(z-focus) * min(42.0, floor(blur+.5)) * pixelRatio;
@@ -119,7 +119,7 @@ final class LensPreview {
             for (int i = 0; i < keys.length; i++) glPixelStorei(keys[i], saved[i]);
         }
         Arrays.sort(center);
-        measured = PortraitLens.depth(center[12], far);
+        measured = PortraitLens.depth(1f-center[12], far);
         nextSample = now + 50_000_000L;
         return measured;
     }

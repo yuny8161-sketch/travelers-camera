@@ -14,16 +14,16 @@ import com.framebound.item.TravelerAlbumItem;
 import com.framebound.network.ModPayloads;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
+
 
 import java.util.List;
 import java.util.UUID;
@@ -251,7 +251,7 @@ public class PhotoViewerScreen extends Screen {
 
     private void returnToParent() {
         if (this.minecraft != null) {
-            this.minecraft.setScreen(parent);
+            this.minecraft.gui.setScreen(parent);
         }
     }
 
@@ -303,20 +303,21 @@ public class PhotoViewerScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_A) {
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        int keyCode=event.key(), scanCode=event.keycode(), modifiers=event.modifiers();
+        if (keyCode == com.mojang.blaze3d.platform.InputConstants.KEY_LEFT || keyCode == com.mojang.blaze3d.platform.InputConstants.KEY_A) {
             step(-1);
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_RIGHT || keyCode == GLFW.GLFW_KEY_D) {
+        if (keyCode == com.mojang.blaze3d.platform.InputConstants.KEY_RIGHT || keyCode == com.mojang.blaze3d.platform.InputConstants.KEY_D) {
             step(1);
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_H) {
+        if (keyCode == com.mojang.blaze3d.platform.InputConstants.KEY_H) {
             toggleHud();
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
@@ -329,15 +330,15 @@ public class PhotoViewerScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(graphics, mouseX, mouseY, partialTick);
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractBackground(graphics, mouseX, mouseY, partialTick);
         // Deep gallery backdrop
         graphics.fill(0, 0, this.width, this.height, 0xD8110D0A);
 
         List<PhotoMetadata> photos = getPhotos();
         PhotoMetadata photo = resolveCurrent(photos);
         if (photo == null) {
-            graphics.drawCenteredString(this.font, Component.translatable("tooltip.framebound.photo.empty"),
+            graphics.centeredText(this.font, Component.translatable("tooltip.framebound.photo.empty"),
                     this.width / 2, this.height / 2, 0xFFE6D6B8);
             return;
         }
@@ -353,42 +354,42 @@ public class PhotoViewerScreen extends Screen {
 
         // Gallery frame
         graphics.fill(imgX - 6, imgY - 6, imgX + imgW + 6, imgY + imgH + 6, 0xFFFCF8EE);
-        graphics.renderOutline(imgX - 6, imgY - 6, imgW + 12, imgH + 12,
+        graphics.outline(imgX - 6, imgY - 6, imgW + 12, imgH + 12,
                 photo.favorite() ? 0xFFD9AE62 : 0xFF8C7458);
 
-        ResourceLocation tex = ClientPhotoTextureManager.getOrRequest(photo.photoId());
+        Identifier tex = ClientPhotoTextureManager.getOrRequest(photo.photoId());
         if (tex != null) {
-            graphics.blit(tex, imgX, imgY, imgW, imgH, 0.0f, 0.0f, 1, 1, 1, 1);
+            graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, tex,imgX,imgY,0.0f,0.0f,imgW,imgH,1, 1, 1, 1);
         } else {
             graphics.fill(imgX, imgY, imgX + imgW, imgY + imgH, 0xFF2B2420);
-            graphics.drawCenteredString(this.font, Component.translatable("gui.framebound.album.loading"),
+            graphics.centeredText(this.font, Component.translatable("gui.framebound.album.loading"),
                     imgX + imgW / 2, imgY + imgH / 2 - 4, 0xFFE6D6B8);
         }
 
         if (hudHidden) {
-            graphics.drawCenteredString(this.font, Component.translatable("gui.framebound.viewer.hidden_hint"),
+            graphics.centeredText(this.font, Component.translatable("gui.framebound.viewer.hidden_hint"),
                     this.width / 2, this.height - 12, 0x88E5DAC3);
             return;
         }
 
         // Top info bar: Title, Mode, Filter, Page
         String titleDisplay = (photo.favorite() ? "★ " : "") + photo.title();
-        graphics.drawString(this.font, titleDisplay, imgX, Math.max(8, imgY - 22), 0xFFF5E6C8, true);
+        graphics.text(this.font, titleDisplay, imgX, Math.max(8, imgY - 22), 0xFFF5E6C8, true);
 
         Component kindComp = Component.translatable(photo.kind().translationKey());
         int rightMetaX = imgX + imgW - this.font.width(kindComp);
-        graphics.drawString(this.font, kindComp, rightMetaX, Math.max(8, imgY - 22), 0xFF000000 | photo.kind().accentColor(), true);
+        graphics.text(this.font, kindComp, rightMetaX, Math.max(8, imgY - 22), 0xFF000000 | photo.kind().accentColor(), true);
 
         if (photo.filter() != null && photo.filter() != PhotoFilter.NONE) {
             Component filterComp = Component.translatable(photo.filter().translationKey());
-            graphics.drawString(this.font, filterComp,
+            graphics.text(this.font, filterComp,
                     rightMetaX - this.font.width(filterComp) - 10, Math.max(8, imgY - 22), 0xFFE8C882, true);
         }
 
         // Bottom caption: Note + Time / Weather / Coordinates / Index
         int captionY = imgY + imgH + 10;
         if (!photo.note().isBlank()) {
-            graphics.drawString(this.font, photo.note(), imgX, captionY, 0xFFD9C7A8, true);
+            graphics.text(this.font, photo.note(), imgX, captionY, 0xFFD9C7A8, true);
         }
         String biomeShort = photo.biomeId().contains(":")
                 ? photo.biomeId().substring(photo.biomeId().indexOf(':') + 1)
@@ -404,21 +405,21 @@ public class PhotoViewerScreen extends Screen {
         if (albumMode && photos.size() > 0) {
             metaSummary = (currentIndex + 1) + "/" + photos.size() + " · " + metaSummary;
         }
-        graphics.drawString(this.font, metaSummary, imgX + imgW - this.font.width(metaSummary), captionY, 0xFFAFA292, true);
+        graphics.text(this.font, metaSummary, imgX + imgW - this.font.width(metaSummary), captionY, 0xFFAFA292, true);
 
         if (statusTicks > 0 && statusMessage != null) {
             int msgW = Math.min(this.width - 20, this.font.width(statusMessage) + 18);
             int msgX = (this.width - msgW) / 2;
             int msgY = Math.max(6, imgY - 38);
             graphics.fill(msgX, msgY, msgX + msgW, msgY + 14, 0xDD251812);
-            graphics.renderOutline(msgX, msgY, msgW, 14, 0xFFD9AE62);
-            graphics.drawCenteredString(this.font, statusMessage, this.width / 2, msgY + 3, statusColor);
+            graphics.outline(msgX, msgY, msgW, 14, 0xFFD9AE62);
+            graphics.centeredText(this.font, statusMessage, this.width / 2, msgY + 3, statusColor);
         }
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override

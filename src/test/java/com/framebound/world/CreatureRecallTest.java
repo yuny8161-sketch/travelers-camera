@@ -23,7 +23,7 @@ class CreatureRecallTest {
         String marker=prefix+"7:"+UUID.randomUUID();
         assertFalse(marker.startsWith(PhotoCreatureStorage.releaseKey(UUID.randomUUID(),photo)));
         assertFalse(marker.startsWith(PhotoCreatureStorage.releaseKey(owner,UUID.randomUUID())));
-        assertFalse(CreatureSnapshotHelper.sanitizeRawNbt(entry(marker).getCompound("nbt")).contains("Tags"));
+        assertFalse(CreatureSnapshotHelper.sanitizeRawNbt(entry(marker).getCompoundOrEmpty("nbt")).contains("Tags"));
     }
 
     @Test void recallingOneReleasePreservesOtherCopiesAndOriginalScene() {

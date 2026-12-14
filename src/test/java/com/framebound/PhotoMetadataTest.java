@@ -4,7 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
@@ -17,7 +17,7 @@ class PhotoMetadataTest {
     @Test
     void withTitleAndNotePreservesIdentityAndCoordinates() {
         UUID id = UUID.randomUUID();
-        ResourceLocation dim = ResourceLocation.withDefaultNamespace("overworld");
+        Identifier dim = Identifier.withDefaultNamespace("overworld");
         PhotoMetadata original = new PhotoMetadata(
                 id,
                 PhotoKind.MEMORY,
@@ -57,7 +57,7 @@ class PhotoMetadataTest {
                 "Mountain Lake",
                 "",
                 "minecraft:meadow",
-                ResourceLocation.withDefaultNamespace("overworld"),
+                Identifier.withDefaultNamespace("overworld"),
                 0, 64, 0,
                 0f, 0f,
                 1000L,
@@ -89,7 +89,7 @@ class PhotoMetadataTest {
                 "Sunset Cliff",
                 "Golden hour",
                 "minecraft:stony_peaks",
-                ResourceLocation.withDefaultNamespace("overworld"),
+                Identifier.withDefaultNamespace("overworld"),
                 10.5, 110.0, -22.5,
                 90.0f, 5.0f,
                 12500L,
@@ -152,7 +152,7 @@ class PhotoMetadataTest {
                 "Day 3 · Blue Axolotl",
                 "Coral lagoon",
                 "minecraft:warm_ocean",
-                ResourceLocation.withDefaultNamespace("overworld"),
+                Identifier.withDefaultNamespace("overworld"),
                 40.0, 62.0, 90.0,
                 180.0f, 0.0f,
                 4200L,

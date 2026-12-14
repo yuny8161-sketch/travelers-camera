@@ -88,7 +88,7 @@ class CameraFrustumTest {
     @Test
     void edgePalettesAdaptToBiomeAndTimeOfDay() {
         var cherry = MemoryEdgeDecorator.EdgePalette.forPhoto("minecraft:cherry_grove", 6000L, 0.0f);
-        assertEquals(Blocks.PINK_STAINED_GLASS, cherry.secondaryCloud().getBlock());
+        assertEquals(Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.PINK), cherry.secondaryCloud().getBlock());
         assertEquals(Blocks.CHERRY_LEAVES, cherry.ornament().getBlock());
 
         var snow = MemoryEdgeDecorator.EdgePalette.forPhoto("minecraft:snowy_peaks", 6000L, 0.0f);
@@ -99,7 +99,7 @@ class CameraFrustumTest {
         assertEquals(Blocks.SEA_LANTERN, ocean.accentLight().getBlock());
 
         var sunset = MemoryEdgeDecorator.EdgePalette.forPhoto("minecraft:plains", 12600L, 0.0f);
-        assertEquals(Blocks.ORANGE_STAINED_GLASS, sunset.secondaryCloud().getBlock());
+        assertEquals(Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.ORANGE), sunset.secondaryCloud().getBlock());
 
         var night = MemoryEdgeDecorator.EdgePalette.forPhoto("minecraft:plains", 18000L, 0.0f);
         assertEquals(Blocks.AMETHYST_CLUSTER, night.ornament().getBlock());
@@ -148,7 +148,7 @@ class CameraFrustumTest {
                         EdgeStyle.CLOUD_LANTERN, oceanPalette, 10, 62, 10, 50, -64, true).getBlock()
         );
         assertEquals(
-                Blocks.PINK_STAINED_GLASS,
+                Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.PINK),
                 MemoryEdgeDecorator.pickUndergroundShellBlock(
                         EdgeStyle.CHERRY_VEIL, cherryPalette, 10, 62, 10, 50, -64, true).getBlock()
         );
@@ -165,7 +165,7 @@ class CameraFrustumTest {
 
         var shallowCherry = MemoryEdgeDecorator.pickUndergroundShellBlock(
                 EdgeStyle.CHERRY_VEIL, cherryPalette, 5, 63, 5, 64, -64, false).getBlock();
-        assertTrue(shallowCherry == Blocks.CALCITE || shallowCherry == Blocks.WHITE_CONCRETE);
+        assertTrue(shallowCherry == Blocks.CALCITE || shallowCherry == Blocks.CONCRETE.white());
 
         var shallowCliff = MemoryEdgeDecorator.pickUndergroundShellBlock(
                 EdgeStyle.FLOATING_CLIFF, oceanPalette, 5, 63, 5, 64, -64, false).getBlock();

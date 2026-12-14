@@ -12,12 +12,12 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(GameRenderer.class)
+@Mixin(Camera.class)
 public abstract class GameRendererMixin {
-    @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
-    private void framebound$applyCameraZoom(Camera camera, float partialTick, boolean useFOVSetting, CallbackInfoReturnable<Double> cir) {
+    @Inject(method = "calculateFov", at = @At("RETURN"), cancellable = true)
+    private void framebound$applyCameraZoom(float partialTick, CallbackInfoReturnable<Float> cir) {
         if (CameraViewfinderClient.isPanoramaCapturing()) {
-            cir.setReturnValue(CameraViewfinderClient.getPanoramaVerticalFov());
+            cir.setReturnValue((float)CameraViewfinderClient.getPanoramaVerticalFov());
         } else if (CameraViewfinderClient.isActive()) {
             cir.setReturnValue(cir.getReturnValue() / CameraViewfinderClient.getZoom());
         } else {
@@ -28,10 +28,4 @@ public abstract class GameRendererMixin {
         }
     }
 
-    @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
-    private void framebound$hideHandInViewfinder(Camera camera, float partialTick, Matrix4f projectionMatrix, CallbackInfo ci) {
-        if (PhotoEntryTransitionClient.hideHands() || com.framebound.client.TravelClient.playing() || CameraViewfinderClient.isActive() || CameraViewfinderClient.isPanoramaCapturing()) {
-            ci.cancel();
-        }
-    }
 }

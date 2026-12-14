@@ -24,20 +24,20 @@ public abstract class CameraMixin {
     protected abstract void setPosition(Vec3 pos);
 
     @Shadow
-    public abstract float getYRot();
+    public abstract float yRot();
 
     @Shadow
-    public abstract float getXRot();
+    public abstract float xRot();
 
-    @Inject(method = "setup", at = @At("TAIL"))
+    @Inject(method = "alignWithEntity", at = @At("TAIL"))
     private void framebound$overridePanoramaCamera(
-            BlockGetter level,
-            Entity entity,
-            boolean detached,
-            boolean thirdPersonReverse,
+            
             float partialTick,
             CallbackInfo ci
     ) {
+        Entity entity=((Camera)(Object)this).entity();
+        var level=net.minecraft.client.Minecraft.getInstance().level;
+        if (level==null) return;
         if (CameraViewfinderClient.isPanoramaCapturing()) {
             Vec3 eyePos = CameraViewfinderClient.getPanoramaEyePos();
             if (eyePos != null) {
@@ -55,7 +55,7 @@ public abstract class CameraMixin {
             if (step!=null) this.setPosition(step);
             float kick = FrameboundVfxClient.getShutterPitchKick(partialTick);
             if (Math.abs(kick) > 0.005f) {
-                this.setRotation(this.getYRot(), Mth.clamp(this.getXRot() + kick, -90.0f, 90.0f));
+                this.setRotation(this.yRot(), Mth.clamp(this.xRot() + kick, -90.0f, 90.0f));
             }
         }
     }

@@ -155,7 +155,7 @@ class BridgeRailwayTest {
                 int dy = Math.abs(next.deckY() - cur.deckY());
                 assertTrue(dy <= 1, "Adjacent rail height diff must be <= 1 at index " + i);
                 if (dy == 1) {
-                    assertTrue(cur.shape().isAscending() || next.shape().isAscending(),
+                    assertTrue(cur.shape().isSlope() || next.shape().isSlope(),
                             "Height change must have ascending rail shape at index " + i);
                     assertFalse(isCurved(cur.shape()), "Curved rail cannot sit on slope at " + i);
                     assertFalse(isCurved(next.shape()), "Curved rail cannot sit on slope at " + (i + 1));

@@ -18,13 +18,13 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.util.LightCoordsUtil;
+import com.framebound.client.render.SceneBuffers;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -37,11 +37,11 @@ import java.util.UUID;
  * Renders the wall-mounted wooden/brass photo frame in either classic flat painting mode
  * or shader-compatible 3D stereo panorama window + live player projection mode.
  */
-public class PhotoFrameEntityRenderer extends EntityRenderer<PhotoFrameEntity> {
-    private static final ResourceLocation FRAME_WOOD_TEX =
-            ResourceLocation.fromNamespaceAndPath(FrameboundMod.MOD_ID, "textures/entity/photo_frame_wood.png");
-    private static final ResourceLocation EMPTY_CANVAS_TEX =
-            ResourceLocation.fromNamespaceAndPath(FrameboundMod.MOD_ID, "textures/entity/photo_frame_canvas.png");
+public class PhotoFrameEntityRenderer extends EntityRenderer<PhotoFrameEntity, PhotoFrameEntityRenderer.State> {
+    private static final Identifier FRAME_WOOD_TEX =
+            Identifier.fromNamespaceAndPath(FrameboundMod.MOD_ID, "textures/entity/photo_frame_wood.png");
+    private static final Identifier EMPTY_CANVAS_TEX =
+            Identifier.fromNamespaceAndPath(FrameboundMod.MOD_ID, "textures/entity/photo_frame_canvas.png");
 
     private static final float DEPTH_HALF = 0.03125f;
 
@@ -55,21 +55,34 @@ public class PhotoFrameEntityRenderer extends EntityRenderer<PhotoFrameEntity> {
         this.playerProjector = new PortalPlayerProjector(context);
     }
 
-    @Override
-    public ResourceLocation getTextureLocation(PhotoFrameEntity entity) {
+    public Identifier getTextureLocation(PhotoFrameEntity entity) {
         return FrameOrnaments.surface(entity.getFrameStyle(), FRAME_WOOD_TEX);
     }
 
-    @Override
-    public void render(
+    public static final class State extends net.minecraft.client.renderer.entity.state.EntityRenderState {
+        PhotoFrameEntity source;
+        float partial;
+    }
+    @Override public State createRenderState(){return new State();}
+    @Override public void extractRenderState(PhotoFrameEntity source,State state,float partial){
+        super.extractRenderState(source,state,partial);
+        state.source=source;
+        state.partial=partial;
+    }
+    @Override public void submit(State state, PoseStack stack,net.minecraft.client.renderer.SubmitNodeCollector nodes,
+                                 net.minecraft.client.renderer.state.level.CameraRenderState camera){
+        super.submit(state,stack,nodes,camera);
+        render(state.source,state.source.getYRot(),state.partial,stack,new SceneBuffers(nodes),state.lightCoords);
+    }
+    private void render(
             PhotoFrameEntity entity,
             float entityYaw,
             float partialTick,
             PoseStack poseStack,
-            MultiBufferSource bufferSource,
+            SceneBuffers bufferSource,
             int packedLight
     ) {
-        super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
+        
 
         PhotoFrameSize size = entity.getFrameSize();
         float halfW = size.widthBlocks() * 0.5f;
@@ -80,13 +93,13 @@ public class PhotoFrameEntityRenderer extends EntityRenderer<PhotoFrameEntity> {
         float innerHalfH = Math.max(0.1f, halfH - border);
 
         poseStack.pushPose();
-        poseStack.mulPose(Axis.YP.rotationDegrees(-entity.getYRot()));
+        poseStack.rotate(Axis.YP.rotationDegrees(-entity.getYRot()));
 
         PoseStack.Pose pose = poseStack.last();
         Matrix4f mat = pose.pose();
 
         // Outer & back wooden frame
-        VertexConsumer wood = bufferSource.getBuffer(RenderType.entitySolid(getTextureLocation(entity)));
+        VertexConsumer wood = bufferSource.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.entitySolid(getTextureLocation(entity)));
         int frameLight = packedLight;
         // Back face
         quad(wood, pose, mat, halfW, -halfH, -DEPTH_HALF, -halfW, -halfH, -DEPTH_HALF,
@@ -128,18 +141,18 @@ public class PhotoFrameEntityRenderer extends EntityRenderer<PhotoFrameEntity> {
 
         // Inner canvas or captured photo
         PhotoMetadata photo = entity.getPhotoMetadata();
-        ResourceLocation photoTex = photo != null ? ClientPhotoTextureManager.getOrRequest(photo.photoId()) : null;
+        Identifier photoTex = photo != null ? ClientPhotoTextureManager.getOrRequest(photo.photoId()) : null;
         float zCanvas = DEPTH_HALF - 0.004f;
 
         if (photo != null && (photoTex != null || entity.isPortalView())) {
-            int blockL = Math.max(LightTexture.block(packedLight), 11);
-            int skyL = LightTexture.sky(packedLight);
-            int galleryLight = LightTexture.pack(blockL, skyL);
+            int blockL = Math.max(LightCoordsUtil.block(packedLight), 11);
+            int skyL = LightCoordsUtil.sky(packedLight);
+            int galleryLight = LightCoordsUtil.pack(blockL, skyL);
 
             if (entity.isPortalView()) {
-                Vec3 camPos = this.entityRenderDispatcher.camera != null
-                        ? this.entityRenderDispatcher.camera.getPosition()
-                        : Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+                Vec3 camPos = Minecraft.getInstance().gameRenderer.mainCamera() != null
+                        ? Minecraft.getInstance().gameRenderer.mainCamera().position()
+                        : Minecraft.getInstance().gameRenderer.mainCamera().position();
                 Vec3 entityPos = entity.position();
                 Vector3f eyeLocal = new Vector3f(
                         (float) (camPos.x - entityPos.x),
@@ -153,7 +166,7 @@ public class PhotoFrameEntityRenderer extends EntityRenderer<PhotoFrameEntity> {
                     UUID activePano = FrameLivePlayerClientCache.getActivePanoramaId(entity.getId());
                     UUID panoId = (activePano != null && !MemoryAtmospherePayload.EMPTY_UUID.equals(activePano))
                             ? activePano : photo.photoId();
-                    ResourceLocation atlasTex = ClientPanoramaManager.getAtlasOrRequest(panoId);
+                    Identifier atlasTex = ClientPanoramaManager.getAtlasOrRequest(panoId);
                     if (atlasTex == null && !panoId.equals(photo.photoId())) {
                         atlasTex = ClientPanoramaManager.getAtlasOrRequest(photo.photoId());
                         if (atlasTex != null) {
@@ -180,13 +193,13 @@ public class PhotoFrameEntityRenderer extends EntityRenderer<PhotoFrameEntity> {
                     float panoDepth = PortalProjectionMath.windowDepth(innerHalfW, innerHalfH, gimbal);
                     if (atlasTex != null) {
                         renderStereoPanorama(
-                                bufferSource.getBuffer(RenderType.entitySolid(atlasTex)),
+                                bufferSource.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.entitySolid(atlasTex)),
                                 pose, mat, eyeLocal, panoDepth, faceCount,
                                 gimbal, innerHalfW, innerHalfH, zCanvas, galleryLight
                         );
                     } else if (photoTex != null) {
                         renderParallaxFallback(
-                                bufferSource.getBuffer(RenderType.entitySolid(photoTex)),
+                                bufferSource.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.entitySolid(photoTex)),
                                 pose, mat, eyeLocal, innerHalfW, innerHalfH, zCanvas, galleryLight
                         );
                     }
@@ -223,7 +236,7 @@ public class PhotoFrameEntityRenderer extends EntityRenderer<PhotoFrameEntity> {
                 renderCanvasRipple(entity, partialTick, bufferSource, pose, mat, innerHalfW, innerHalfH, zCanvas);
             }
         } else {
-            VertexConsumer empty = bufferSource.getBuffer(RenderType.entitySolid(EMPTY_CANVAS_TEX));
+            VertexConsumer empty = bufferSource.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.entitySolid(EMPTY_CANVAS_TEX));
             quad(empty, pose, mat,
                     -innerHalfW, innerHalfH, zCanvas,
                     -innerHalfW, -innerHalfH, zCanvas,
@@ -236,10 +249,10 @@ public class PhotoFrameEntityRenderer extends EntityRenderer<PhotoFrameEntity> {
     }
 
     private static void renderFlatPhoto(
-            MultiBufferSource bufferSource,
+            SceneBuffers bufferSource,
             PoseStack.Pose pose,
             Matrix4f mat,
-            ResourceLocation photoTex,
+            Identifier photoTex,
             float innerHalfW,
             float innerHalfH,
             float zCanvas,
@@ -260,7 +273,7 @@ public class PhotoFrameEntityRenderer extends EntityRenderer<PhotoFrameEntity> {
             u1 = 0.5f + scale * 0.5f;
         }
 
-        VertexConsumer canvas = bufferSource.getBuffer(RenderType.entitySolid(photoTex));
+        VertexConsumer canvas = bufferSource.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.entitySolid(photoTex));
         quad(canvas, pose, mat,
                 -innerHalfW, innerHalfH, zCanvas,
                 -innerHalfW, -innerHalfH, zCanvas,
@@ -482,7 +495,7 @@ public class PhotoFrameEntityRenderer extends EntityRenderer<PhotoFrameEntity> {
     }
 
     private static void renderPortalCornerTicks(
-            MultiBufferSource bufferSource,
+            SceneBuffers bufferSource,
             PoseStack.Pose pose,
             Matrix4f mat,
             float halfW,
@@ -493,7 +506,7 @@ public class PhotoFrameEntityRenderer extends EntityRenderer<PhotoFrameEntity> {
             boolean isTrackingMode,
             boolean trackingActive
     ) {
-        VertexConsumer vc = bufferSource.getBuffer(RenderType.entitySolid(EMPTY_CANVAS_TEX));
+        VertexConsumer vc = bufferSource.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.entitySolid(EMPTY_CANVAS_TEX));
         float t = 0.045f;
         float len = 0.14f;
         int r = isBridgePortal ? 168 : (isTrackingMode ? 88 : 224);
@@ -531,7 +544,7 @@ public class PhotoFrameEntityRenderer extends EntityRenderer<PhotoFrameEntity> {
                     dx - 0.03f, dy - 0.035f, zTick + 0.001f,
                     dx, dy - 0.035f, zTick + 0.001f,
                     dx, dy, zTick + 0.001f,
-                    dr, dg, db, 255, LightTexture.FULL_BRIGHT);
+                    dr, dg, db, 255, LightCoordsUtil.FULL_BRIGHT);
         }
     }
 
@@ -580,7 +593,7 @@ public class PhotoFrameEntityRenderer extends EntityRenderer<PhotoFrameEntity> {
 
     private void renderFrameGlowHalo(
             PhotoFrameEntity entity,
-            MultiBufferSource bufferSource,
+            SceneBuffers bufferSource,
             PoseStack.Pose pose,
             Matrix4f mat,
             float halfW,
@@ -620,7 +633,7 @@ public class PhotoFrameEntityRenderer extends EntityRenderer<PhotoFrameEntity> {
             b = 108;
         }
 
-        VertexConsumer addStrip = bufferSource.getBuffer(RenderType.eyes(FrameboundWorldVfxRenderer.VFX_ADDITIVE_STRIP));
+        VertexConsumer addStrip = bufferSource.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.eyes(FrameboundWorldVfxRenderer.VFX_ADDITIVE_STRIP));
         float pad = entity.isPortalView() ? 0.14f : 0.09f;
         float zHalo = zFront + 0.002f;
         int alpha = Math.min(220, (int) (strength * (entity.isPortalView() ? 165.0f : 115.0f)));
@@ -647,7 +660,7 @@ public class PhotoFrameEntityRenderer extends EntityRenderer<PhotoFrameEntity> {
     private void renderCanvasRipple(
             PhotoFrameEntity entity,
             float partialTick,
-            MultiBufferSource bufferSource,
+            SceneBuffers bufferSource,
             PoseStack.Pose pose,
             Matrix4f mat,
             float innerHalfW,
@@ -663,8 +676,8 @@ public class PhotoFrameEntityRenderer extends EntityRenderer<PhotoFrameEntity> {
         int g = (rgb >> 8) & 0xFF;
         int b = rgb & 0xFF;
 
-        VertexConsumer addStrip = bufferSource.getBuffer(RenderType.eyes(FrameboundWorldVfxRenderer.VFX_ADDITIVE_STRIP));
-        VertexConsumer addRing = bufferSource.getBuffer(RenderType.eyes(FrameboundWorldVfxRenderer.VFX_ADDITIVE_RING));
+        VertexConsumer addStrip = bufferSource.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.eyes(FrameboundWorldVfxRenderer.VFX_ADDITIVE_STRIP));
+        VertexConsumer addRing = bufferSource.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.eyes(FrameboundWorldVfxRenderer.VFX_ADDITIVE_RING));
 
         // Soft liquid-gold sheen across painting face
         float sheenAlpha01 = progress < 0.18f

@@ -60,16 +60,16 @@ public final class PhotoCreatureStorage {
 
         public static CapturedCreatureEntry fromTag(CompoundTag tag) {
             return new CapturedCreatureEntry(
-                    tag.getString("entityId"),
-                    tag.getString("displayName"),
-                    tag.getBoolean("rare"),
-                    tag.getDouble("relX"),
-                    tag.getDouble("relY"),
-                    tag.getDouble("relZ"),
-                    tag.getFloat("relYaw"),
-                    tag.getFloat("relHeadYaw"),
-                    tag.getFloat("pitch"),
-                    tag.contains("nbt", Tag.TAG_COMPOUND) ? tag.getCompound("nbt").copy() : new CompoundTag()
+                    tag.getStringOr("entityId", ""),
+                    tag.getStringOr("displayName", ""),
+                    tag.getBooleanOr("rare", false),
+                    tag.getDoubleOr("relX", 0d),
+                    tag.getDoubleOr("relY", 0d),
+                    tag.getDoubleOr("relZ", 0d),
+                    tag.getFloatOr("relYaw", 0f),
+                    tag.getFloatOr("relHeadYaw", 0f),
+                    tag.getFloatOr("pitch", 0f),
+                    tag.contains("nbt") ? tag.getCompoundOrEmpty("nbt").copy() : new CompoundTag()
             );
         }
     }
@@ -93,10 +93,10 @@ public final class PhotoCreatureStorage {
 
         public static PortraitCreatureData fromTag(CompoundTag tag) {
             return new PortraitCreatureData(
-                    tag.getString("entityId"),
-                    tag.getString("displayName"),
-                    tag.getBoolean("rare"),
-                    tag.contains("nbt", Tag.TAG_COMPOUND) ? tag.getCompound("nbt").copy() : new CompoundTag()
+                    tag.getStringOr("entityId", ""),
+                    tag.getStringOr("displayName", ""),
+                    tag.getBooleanOr("rare", false),
+                    tag.contains("nbt") ? tag.getCompoundOrEmpty("nbt").copy() : new CompoundTag()
             );
         }
     }
@@ -200,10 +200,10 @@ public final class PhotoCreatureStorage {
         }
         try {
             CompoundTag root = NbtIo.readCompressed(path, NbtAccounter.unlimitedHeap());
-            ListTag list = root.getList("creatures", Tag.TAG_COMPOUND);
+            ListTag list = root.getListOrEmpty("creatures");
             List<CapturedCreatureEntry> result = new ArrayList<>(list.size());
             for (int i = 0; i < list.size(); i++) {
-                result.add(CapturedCreatureEntry.fromTag(list.getCompound(i)));
+                result.add(CapturedCreatureEntry.fromTag(list.getCompoundOrEmpty(i)));
             }
             return result;
         } catch (IOException e) {
@@ -218,7 +218,7 @@ public final class PhotoCreatureStorage {
 
     static boolean removeTaggedEntry(ListTag entries, String marker) {
         return entries.removeIf(entry -> entry instanceof CompoundTag record
-                && record.getCompound("nbt").getList("Tags",Tag.TAG_STRING)
+                && record.getCompoundOrEmpty("nbt").getListOrEmpty("Tags")
                 .contains(net.minecraft.nbt.StringTag.valueOf(marker)));
     }
 
@@ -227,7 +227,7 @@ public final class PhotoCreatureStorage {
         if (!Files.exists(path)) return true;
         try {
             CompoundTag root = NbtIo.readCompressed(path,NbtAccounter.unlimitedHeap());
-            ListTag entries = root.getList("creatures",Tag.TAG_COMPOUND);
+            ListTag entries = root.getListOrEmpty("creatures");
             boolean changed = removeTaggedEntry(entries, marker);
             return !changed || writeCompressedAtomic(path,root);
         } catch (IOException e) {

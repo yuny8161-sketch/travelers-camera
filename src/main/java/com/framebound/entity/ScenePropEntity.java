@@ -12,8 +12,8 @@ import net.minecraft.world.level.Level;
 
 /** Inert visual copy. No inventory, riders, physics, drops or ticking vehicle logic. */
 public final class ScenePropEntity extends Entity {
-    private static final EntityDataAccessor<CompoundTag> LOOK =
-            SynchedEntityData.defineId(ScenePropEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<String> LOOK =
+            SynchedEntityData.defineId(ScenePropEntity.class, EntityDataSerializers.STRING);
 
     public ScenePropEntity(EntityType<? extends ScenePropEntity> type, Level level) {
         super(type, level);
@@ -22,23 +22,24 @@ public final class ScenePropEntity extends Entity {
 
     public ScenePropEntity(Level level, CompoundTag look) {
         this(ModEntities.SCENE_PROP, level);
-        entityData.set(LOOK, look.copy());
+        entityData.set(LOOK, look.toString());
     }
 
-    public CompoundTag look() { return entityData.get(LOOK); }
+    public CompoundTag look() { try { return net.minecraft.nbt.TagParser.parseCompoundFully(entityData.get(LOOK)); } catch(Exception ex){ return new CompoundTag(); } }
 
     @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(LOOK, new CompoundTag());
+        builder.define(LOOK, "{}");
     }
 
-    @Override protected void addAdditionalSaveData(CompoundTag tag) {
-        tag.put("Appearance", look().copy());
+    @Override protected void addAdditionalSaveData(net.minecraft.world.level.storage.ValueOutput tag) {
+        tag.store("Appearance",CompoundTag.CODEC,look());
     }
 
-    @Override protected void readAdditionalSaveData(CompoundTag tag) {
-        entityData.set(LOOK, tag.getCompound("Appearance"));
+    @Override protected void readAdditionalSaveData(net.minecraft.world.level.storage.ValueInput tag) {
+        entityData.set(LOOK, tag.read("Appearance",CompoundTag.CODEC).orElseGet(CompoundTag::new).toString());
     }
 
+    @Override public boolean hurtServer(net.minecraft.server.level.ServerLevel server, net.minecraft.world.damagesource.DamageSource source,float amount) { return false; }
     private boolean checked;
 
     @Override public void tick() {
@@ -47,8 +48,8 @@ public final class ScenePropEntity extends Entity {
         checked = true;
         Entity replacement = SceneProps.create(server, look());
         if (replacement == null) return;
-        replacement.moveTo(getX(), getY(), getZ(), getYRot(), getXRot());
-        getTags().forEach(replacement::addTag);
+        replacement.snapTo(getX(), getY(), getZ(), getYRot(), getXRot());
+        entityTags().forEach(replacement::addTag);
         if (server.addFreshEntity(replacement)) discard();
     }
 }

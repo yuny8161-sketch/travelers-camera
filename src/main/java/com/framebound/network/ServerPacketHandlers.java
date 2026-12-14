@@ -21,7 +21,7 @@ import com.framebound.world.PhotoTravelService;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -64,7 +64,7 @@ public final class ServerPacketHandlers {
                 context.server().execute(() -> {
                     ServerPlayer player = context.player();
                     if (!player.isAlive() || player.isSpectator()
-                            || !(player.serverLevel().getEntity(payload.frameEntityId()) instanceof PhotoFrameEntity frame)
+                            || !(player.level().getEntity(payload.frameEntityId()) instanceof PhotoFrameEntity frame)
                             || !frame.isAlive() || frame.isBridgePortal() || player.distanceToSqr(frame)>64) return;
                     PhotoMetadata photo = frame.getPhotoMetadata();
                     if (photo == null || !photo.photoId().equals(payload.photoId())) return;
@@ -124,15 +124,15 @@ public final class ServerPacketHandlers {
         ServerPlayNetworking.registerGlobalReceiver(ModPayloads.CycleFrameStylePayload.TYPE, (payload, context) -> {
             ServerPlayer player = context.player();
             context.server().execute(() -> {
-                if (!(player.serverLevel().getEntity(payload.entityId()) instanceof PhotoFrameEntity frame)
+                if (!(player.level().getEntity(payload.entityId()) instanceof PhotoFrameEntity frame)
                         || frame.isBridgePortal() || player.isSpectator() || !player.mayBuild()
-                        || !player.canInteractWithEntity(frame, 0) || !player.hasLineOfSight(frame)
-                        || !player.serverLevel().mayInteract(player, frame.blockPosition())) return;
+                        || !player.isWithinEntityInteractionRange(frame, 0) || !player.hasLineOfSight(frame)
+                        || !player.level().mayInteract(player, frame.blockPosition())) return;
                 var next = frame.getFrameStyle().next();
                 frame.setFrameStyle(next);
                 frame.playSound(SoundEvents.ITEM_FRAME_ROTATE_ITEM, .65f, 1.15f);
-                player.displayClientMessage(Component.translatable("message.framebound.frame_style",
-                        Component.translatable(next.key())).withStyle(ChatFormatting.GOLD), true);
+                player.sendOverlayMessage(Component.translatable("message.framebound.frame_style",
+                        Component.translatable(next.key())).withStyle(ChatFormatting.GOLD));
             });
         });
 
@@ -160,29 +160,27 @@ public final class ServerPacketHandlers {
     private static void handleCapture(ServerPlayer player, ModPayloads.CapturePhotoPayload payload) {
         PhotoTransfer transfer = UPLOADS.remove(player);
         byte[] png = transfer == null ? payload.pngBytes() : transfer.finish(payload.photoId(), payload.pngBytes());
-        if (player.serverLevel().dimension().equals(FrameboundMod.MEMORY_WORLD_KEY)) {
-            player.displayClientMessage(
-                    Component.translatable("message.framebound.cannot_capture_in_memory").withStyle(ChatFormatting.YELLOW),
-                    true
-            );
+        if (player.level().dimension().equals(FrameboundMod.MEMORY_WORLD_KEY)) {
+            player.sendOverlayMessage(
+                    Component.translatable("message.framebound.cannot_capture_in_memory").withStyle(ChatFormatting.YELLOW));
             return;
         }
         if (!PhotoImageStorage.isValidPhoto(png)) {
-            player.displayClientMessage(Component.translatable("message.framebound.capture_failed").withStyle(ChatFormatting.RED), true);
+            player.sendOverlayMessage(Component.translatable("message.framebound.capture_failed").withStyle(ChatFormatting.RED));
             return;
         }
-        if (!PhotoImageStorage.saveImage(player.server, payload.photoId(), png)) {
-            player.displayClientMessage(Component.translatable("message.framebound.capture_failed").withStyle(ChatFormatting.RED), true);
+        if (!PhotoImageStorage.saveImage(player.level().getServer(), payload.photoId(), png)) {
+            player.sendOverlayMessage(Component.translatable("message.framebound.capture_failed").withStyle(ChatFormatting.RED));
             return;
         }
 
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         String biomeId = level.getBiome(player.blockPosition())
                 .unwrapKey()
-                .map(k -> k.location().toString())
+                .map(k -> k.identifier().toString())
                 .orElse("minecraft:plains");
-        ResourceLocation dimId = level.dimension().location();
-        long rawDayTime = level.getDayTime();
+        Identifier dimId = level.dimension().identifier();
+        long rawDayTime = level.getDefaultClockTime();
         float rain = level.getRainLevel(1.0f);
         float thunder = level.getThunderLevel(1.0f);
         String defaultTitle = buildDefaultTitle(biomeId, rawDayTime);
@@ -227,7 +225,7 @@ public final class ServerPacketHandlers {
                     long day = (rawDayTime / 24000L) + 1;
                     defaultTitle = "Day " + day + " · " + creatureSummary.primaryMobName();
                     slotData.title = defaultTitle;
-                    FrameboundSavedData.get(player.server).setDirty();
+                    FrameboundSavedData.get(player.level().getServer()).setDirty();
                 }
             }
         }
@@ -272,48 +270,40 @@ public final class ServerPacketHandlers {
         if (!albumStack.isEmpty()) {
             TravelerAlbumItem.addPhoto(albumStack, metadata);
             if (creatureSummary.hasReleasableMob()) {
-                player.displayClientMessage(
+                player.sendOverlayMessage(
                         Component.translatable("message.framebound.captured_creature_releasable",
                                         creatureSummary.primaryMobName())
-                                .withStyle(ChatFormatting.GREEN),
-                        true
-                );
+                                .withStyle(ChatFormatting.GREEN));
             } else {
-                player.displayClientMessage(
+                player.sendOverlayMessage(
                         Component.translatable("message.framebound.captured_to_album",
                                 Component.translatable(payload.kind().translationKey()),
                                 defaultTitle)
-                                .withStyle(payload.kind().chatColor()),
-                        true
-                );
+                                .withStyle(payload.kind().chatColor()));
             }
         } else {
             ItemStack photoStack = new ItemStack(ModItems.PHOTO);
             photoStack.set(ModDataComponents.PHOTO_DATA, metadata);
             if (!player.getInventory().add(photoStack)) {
-                player.drop(photoStack, false);
+                player.drop(photoStack, false, net.minecraft.util.Prediction.SERVER_ONLY);
             }
             if (creatureSummary.hasReleasableMob()) {
-                player.displayClientMessage(
+                player.sendOverlayMessage(
                         Component.translatable("message.framebound.captured_creature_releasable",
                                         creatureSummary.primaryMobName())
-                                .withStyle(ChatFormatting.GREEN),
-                        true
-                );
+                                .withStyle(ChatFormatting.GREEN));
             } else {
-                player.displayClientMessage(
+                player.sendOverlayMessage(
                         Component.translatable("message.framebound.captured_as_item",
                                 Component.translatable(payload.kind().translationKey()),
                                 defaultTitle)
-                                .withStyle(payload.kind().chatColor()),
-                        true
-                );
+                                .withStyle(payload.kind().chatColor()));
             }
         }
     }
 
     private static void handleRequestImage(ServerPlayer player, ModPayloads.RequestPhotoImagePayload payload) {
-        PhotoImageStorage.loadImage(player.server, payload.photoId())
+        PhotoImageStorage.loadImage(player.level().getServer(), payload.photoId())
                 .ifPresent(bytes -> {
                     if (bytes.length > PhotoTransfer.CHUNK && !ServerPlayNetworking.canSend(player, ModPayloads.PhotoPart.TYPE)) {
                         if (bytes.length <= 524_288)
@@ -394,7 +384,7 @@ public final class ServerPacketHandlers {
                         ItemStack photoItem = new ItemStack(ModItems.PHOTO);
                         photoItem.set(ModDataComponents.PHOTO_DATA, extracted);
                         if (!player.getInventory().add(photoItem)) {
-                            player.drop(photoItem, false);
+                            player.drop(photoItem, false, net.minecraft.util.Prediction.SERVER_ONLY);
                         }
                         break;
                     }
@@ -425,20 +415,18 @@ public final class ServerPacketHandlers {
                         photos.set(i, updated);
                         albumStack.set(ModDataComponents.ALBUM_PHOTOS, List.copyOf(photos));
 
-                        FrameboundSavedData data = FrameboundSavedData.get(player.server);
+                        FrameboundSavedData data = FrameboundSavedData.get(player.level().getServer());
                         data.getMemorySlot(existing.memorySlot()).ifPresent(slot -> {
                             slot.locked = updated.locked();
                             data.setDirty();
-                            PaintingCreatureManager.updateSlotState(player.server, slot);
-                            PhotoTravelService.broadcastSlotAtmosphere(player.server, slot);
+                            PaintingCreatureManager.updateSlotState(player.level().getServer(), slot);
+                            PhotoTravelService.broadcastSlotAtmosphere(player.level().getServer(), slot);
                         });
-                        player.displayClientMessage(
+                        player.sendOverlayMessage(
                                 Component.translatable(updated.locked()
                                                 ? "message.framebound.memory_lock_enabled"
                                                 : "message.framebound.memory_lock_disabled")
-                                        .withStyle(updated.locked() ? ChatFormatting.GOLD : ChatFormatting.GREEN),
-                                true
-                        );
+                                        .withStyle(updated.locked() ? ChatFormatting.GOLD : ChatFormatting.GREEN));
                         break;
                     }
                 }
@@ -447,21 +435,17 @@ public final class ServerPacketHandlers {
                 for (PhotoMetadata existing : photos) {
                     if (existing.photoId().equals(payload.photoId())) {
                         if (!existing.kind().isMemorySlice() || existing.memorySlot() < 0) {
-                            player.displayClientMessage(
-                                    Component.translatable("message.framebound.memory_missing").withStyle(ChatFormatting.RED),
-                                    true
-                            );
+                            player.sendOverlayMessage(
+                                    Component.translatable("message.framebound.memory_missing").withStyle(ChatFormatting.RED));
                             break;
                         }
-                        FrameboundSavedData data = FrameboundSavedData.get(player.server);
+                        FrameboundSavedData data = FrameboundSavedData.get(player.level().getServer());
                         Optional<FrameboundSavedData.MemorySlotData> slotOpt = data.getMemorySlot(existing.memorySlot());
                         if (slotOpt.isEmpty()) {
-                            player.displayClientMessage(
-                                    Component.translatable("message.framebound.memory_missing").withStyle(ChatFormatting.RED),
-                                    true
-                            );
+                            player.sendOverlayMessage(
+                                    Component.translatable("message.framebound.memory_missing").withStyle(ChatFormatting.RED));
                         } else {
-                            MemorySnapshotBackup.restoreSlotBackup(player.server, slotOpt.get(), player);
+                            MemorySnapshotBackup.restoreSlotBackup(player.level().getServer(), slotOpt.get(), player);
                         }
                         break;
                     }
@@ -482,10 +466,8 @@ public final class ServerPacketHandlers {
                 }
                 if (imported > 0) {
                     albumStack.set(ModDataComponents.ALBUM_PHOTOS, List.copyOf(photos));
-                    player.displayClientMessage(
-                            Component.translatable("message.framebound.imported_photos", imported).withStyle(ChatFormatting.AQUA),
-                            true
-                    );
+                    player.sendOverlayMessage(
+                            Component.translatable("message.framebound.imported_photos", imported).withStyle(ChatFormatting.AQUA));
                 }
             }
             case TOGGLE_CREATURE_FREEZE -> {
@@ -499,19 +481,17 @@ public final class ServerPacketHandlers {
                         photos.set(i, updated);
                         albumStack.set(ModDataComponents.ALBUM_PHOTOS, List.copyOf(photos));
 
-                        FrameboundSavedData data = FrameboundSavedData.get(player.server);
+                        FrameboundSavedData data = FrameboundSavedData.get(player.level().getServer());
                         data.getMemorySlot(existing.memorySlot()).ifPresent(slot -> {
                             slot.creaturesFrozen = updated.creaturesFrozen();
                             data.setDirty();
-                            PaintingCreatureManager.updateSlotFrozenState(player.server, slot);
+                            PaintingCreatureManager.updateSlotFrozenState(player.level().getServer(), slot);
                         });
-                        player.displayClientMessage(
+                        player.sendOverlayMessage(
                                 Component.translatable(updated.creaturesFrozen()
                                                 ? "message.framebound.creatures_frozen_on"
                                                 : "message.framebound.creatures_frozen_off")
-                                        .withStyle(updated.creaturesFrozen() ? ChatFormatting.AQUA : ChatFormatting.GREEN),
-                                true
-                        );
+                                        .withStyle(updated.creaturesFrozen() ? ChatFormatting.AQUA : ChatFormatting.GREEN));
                         break;
                     }
                 }
@@ -532,7 +512,7 @@ public final class ServerPacketHandlers {
         if (player.distanceToSqr(payload.standPos().getX() + 0.5, payload.standPos().getY() + 0.5, payload.standPos().getZ() + 0.5) > 64.0) {
             return;
         }
-        if (player.serverLevel().getBlockEntity(payload.standPos()) instanceof AlbumStandBlockEntity stand && stand.hasAlbum()) {
+        if (player.level().getBlockEntity(payload.standPos()) instanceof AlbumStandBlockEntity stand && stand.hasAlbum()) {
             stand.getPhotos().stream()
                     .filter(p -> p.photoId().equals(payload.photoId()))
                     .findFirst()
@@ -550,25 +530,23 @@ public final class ServerPacketHandlers {
         }
         // Only allow uploading panoramas for photos either captured recently (missing image or in memory slot)
         // or matching an existing photo file / memory slot.
-        if (PhotoPanoramaStorage.savePanorama(player.server, payload.photoId(), payload.panoPngBytes(), depthBytes)) {
+        if (PhotoPanoramaStorage.savePanorama(player.level().getServer(), payload.photoId(), payload.panoPngBytes(), depthBytes)) {
             ModPayloads.PanoramaDataPayload broadcast = new ModPayloads.PanoramaDataPayload(
                     payload.photoId(), payload.panoPngBytes(), depthBytes);
-            for (ServerPlayer online : player.server.getPlayerList().getPlayers()) {
+            for (ServerPlayer online : player.level().getServer().getPlayerList().getPlayers()) {
                 ServerPlayNetworking.send(online, broadcast);
             }
-            if (player.serverLevel().dimension().equals(FrameboundMod.MEMORY_WORLD_KEY)) {
-                player.displayClientMessage(
-                        Component.translatable("message.framebound.panorama_refreshed").withStyle(ChatFormatting.AQUA),
-                        true
-                );
+            if (player.level().dimension().equals(FrameboundMod.MEMORY_WORLD_KEY)) {
+                player.sendOverlayMessage(
+                        Component.translatable("message.framebound.panorama_refreshed").withStyle(ChatFormatting.AQUA));
             }
         }
     }
 
     private static void handleRequestPanorama(ServerPlayer player, ModPayloads.RequestPanoramaPayload payload) {
-        Optional<byte[]> panoOpt = PhotoPanoramaStorage.loadPanoramaPng(player.server, payload.photoId());
+        Optional<byte[]> panoOpt = PhotoPanoramaStorage.loadPanoramaPng(player.level().getServer(), payload.photoId());
         if (panoOpt.isPresent()) {
-            byte[] depth = PhotoPanoramaStorage.loadDepthBytes(player.server, payload.photoId());
+            byte[] depth = PhotoPanoramaStorage.loadDepthBytes(player.level().getServer(), payload.photoId());
             ServerPlayNetworking.send(player, new ModPayloads.PanoramaDataPayload(
                     payload.photoId(), panoOpt.get(), depth));
         } else {
@@ -579,7 +557,7 @@ public final class ServerPacketHandlers {
     }
 
     private static void handleToggleFramePortal(ServerPlayer player, ModPayloads.ToggleFramePortalPayload payload) {
-        Entity target = player.serverLevel().getEntity(payload.entityId());
+        Entity target = player.level().getEntity(payload.entityId());
         if (!(target instanceof PhotoFrameEntity frame) || frame.distanceToSqr(player) > 64.0) {
             return;
         }
@@ -599,11 +577,11 @@ public final class ServerPacketHandlers {
             case 2 -> ChatFormatting.GREEN;
             default -> ChatFormatting.GRAY;
         };
-        player.displayClientMessage(Component.translatable(msgKey).withStyle(color), true);
+        player.sendOverlayMessage(Component.translatable(msgKey).withStyle(color));
     }
 
     private static void handleManageViewpoint(ServerPlayer player, ModPayloads.ManageViewpointPayload payload) {
-        if (!player.serverLevel().dimension().equals(FrameboundMod.MEMORY_WORLD_KEY) || payload.action() == null) {
+        if (!player.level().dimension().equals(FrameboundMod.MEMORY_WORLD_KEY) || payload.action() == null) {
             return;
         }
         switch (payload.action()) {
@@ -620,7 +598,7 @@ public final class ServerPacketHandlers {
         InteractionHand hand = payload.handOrdinal() == InteractionHand.OFF_HAND.ordinal()
                 ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
         ItemStack stack = player.getItemInHand(hand);
-        if (player.getCooldowns().isOnCooldown(stack.getItem())) {
+        if (player.getCooldowns().isOnCooldown(stack)) {
             return;
         }
         Optional<PhotoMetadata> target = Optional.empty();
@@ -635,15 +613,13 @@ public final class ServerPacketHandlers {
             }
         }
         if (target.isEmpty() || !target.get().hasReleasableMob()) {
-            player.displayClientMessage(
-                    Component.translatable("message.framebound.creature_release_missing").withStyle(ChatFormatting.YELLOW),
-                    true
-            );
+            player.sendOverlayMessage(
+                    Component.translatable("message.framebound.creature_release_missing").withStyle(ChatFormatting.YELLOW));
             return;
         }
         if (recall) {
             if (PaintingCreatureManager.recallPortraitCreature(player, target.get())) {
-                player.getCooldowns().addCooldown(stack.getItem(), 10);
+                player.getCooldowns().addCooldown(stack, 10);
             }
             return;
         }
@@ -657,7 +633,7 @@ public final class ServerPacketHandlers {
         Vec3 placePos = player.position().add(horiz.scale(2.2));
         float facingYaw = net.minecraft.util.Mth.wrapDegrees(player.getYRot() + 180.0f);
         if (PaintingCreatureManager.releasePortraitCreature(player, target.get(), placePos, facingYaw)) {
-            player.getCooldowns().addCooldown(stack.getItem(), 20);
+            player.getCooldowns().addCooldown(stack, 20);
         }
     }
 
@@ -685,14 +661,14 @@ public final class ServerPacketHandlers {
             photos.set(i, updated);
             albumStack.set(ModDataComponents.ALBUM_PHOTOS, List.copyOf(photos));
 
-            FrameboundSavedData data = FrameboundSavedData.get(player.server);
+            FrameboundSavedData data = FrameboundSavedData.get(player.level().getServer());
             data.getMemorySlot(existing.memorySlot()).ifPresent(slot -> {
                 slot.fixedDayTime = normalizedTime;
                 slot.rainLevel = newRain;
                 slot.thunderLevel = newThunder;
                 slot.weatherMode = mode;
                 data.setDirty();
-                PhotoTravelService.broadcastSlotAtmosphere(player.server, slot);
+                PhotoTravelService.broadcastSlotAtmosphere(player.level().getServer(), slot);
             });
             break;
         }
@@ -700,7 +676,7 @@ public final class ServerPacketHandlers {
 
     private static void syncSlotTitle(ServerPlayer player, PhotoMetadata updated) {
         if (updated.kind().isMemorySlice() && updated.memorySlot() >= 0) {
-            FrameboundSavedData data = FrameboundSavedData.get(player.server);
+            FrameboundSavedData data = FrameboundSavedData.get(player.level().getServer());
             data.getMemorySlot(updated.memorySlot()).ifPresent(slot -> {
                 slot.title = updated.title();
                 slot.note = updated.note();

@@ -49,7 +49,7 @@ public final class ClusterChunkStreamer {
                 int cx = px + dx;
                 for (int dz = -radius; dz <= radius; dz++) {
                     int cz = pz + dz;
-                    long key = ChunkPos.asLong(cx, cz);
+                    long key = ChunkPos.pack(cx, cz);
                     if (!pending.contains(key)) {
                         continue;
                     }
@@ -94,7 +94,7 @@ public final class ClusterChunkStreamer {
             int clusterIdx = acOpt.get().clusterIndex();
             ChunkPos cp = player.chunkPosition();
             playersByCluster.computeIfAbsent(clusterIdx, k -> new ArrayList<>())
-                    .add(new int[]{cp.x, cp.z});
+                    .add(new int[]{cp.x(), cp.z()});
         }
         if (playersByCluster.isEmpty()) {
             return;

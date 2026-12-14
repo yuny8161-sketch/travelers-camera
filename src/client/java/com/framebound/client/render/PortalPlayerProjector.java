@@ -8,18 +8,18 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import com.framebound.client.render.SceneBuffers;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.DefaultPlayerSkin;
-import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -35,12 +35,12 @@ import java.util.List;
  * and clipped cleanly to the wooden frame opening. Fully compatible with Iris/Sodium shaders.
  */
 public final class PortalPlayerProjector {
-    private final PlayerModel<AbstractClientPlayer> normalModel;
-    private final PlayerModel<AbstractClientPlayer> slimModel;
+    private final PlayerModel normalModel;
+    private final PlayerModel slimModel;
 
     public PortalPlayerProjector(EntityRendererProvider.Context context) {
-        this.normalModel = new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false);
-        this.slimModel = new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER_SLIM), true);
+        this.normalModel = new PlayerModel(context.bakeLayer(ModelLayers.PLAYER), false);
+        this.slimModel = new PlayerModel(context.bakeLayer(ModelLayers.PLAYER_SLIM), true);
     }
 
     public void renderPlayers(
@@ -56,7 +56,7 @@ public final class PortalPlayerProjector {
             float zPlayerPlane,
             PoseStack.Pose framePose,
             Matrix4f frameMat,
-            MultiBufferSource bufferSource,
+            SceneBuffers bufferSource,
             int galleryLight
     ) {
         List<FrameLivePlayerClientCache.InterpolatedPlayer> players =
@@ -82,7 +82,7 @@ public final class PortalPlayerProjector {
             float zPlayerPlane,
             PoseStack.Pose framePose,
             Matrix4f frameMat,
-            MultiBufferSource bufferSource,
+            SceneBuffers bufferSource,
             int galleryLight
     ) {
         if (players == null || players.isEmpty()) {
@@ -116,8 +116,8 @@ public final class PortalPlayerProjector {
             }
 
             PlayerSkin skin = resolveSkin(connection, p.playerId());
-            PlayerModel<AbstractClientPlayer> model =
-                    skin.model() == PlayerSkin.Model.SLIM ? slimModel : normalModel;
+            PlayerModel model =
+                    skin.model() == net.minecraft.world.entity.player.PlayerModelType.SLIM ? slimModel : normalModel;
 
             posePlayerModel(model, p);
             collector.clear();
@@ -125,7 +125,7 @@ public final class PortalPlayerProjector {
             virtualStack.pushPose();
             // Collect player quads in true viewpoint-local meters (-Z forward, +X right, +Y up relative to eye)
             virtualStack.translate(p.relRight(), p.relUp() - 1.62f, -p.relForward());
-            virtualStack.mulPose(Axis.YP.rotationDegrees(-p.relBodyYaw()));
+            virtualStack.rotate(Axis.YP.rotationDegrees(-p.relBodyYaw()));
             virtualStack.scale(-0.9375f, -0.9375f, 0.9375f);
             virtualStack.translate(0.0f, -1.501f, 0.0f);
 
@@ -182,7 +182,7 @@ public final class PortalPlayerProjector {
                 continue;
             }
             projectedPolys.sort(Comparator.comparingDouble(ProjectedPoly::distSq).reversed());
-            VertexConsumer vc = bufferSource.getBuffer(RenderType.entityCutoutNoCull(skin.texture()));
+            VertexConsumer vc = bufferSource.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.entityCutout(skin.body().texturePath()));
             for (ProjectedPoly poly : projectedPolys) {
                 emitPolygonAsQuads(vc, framePose, frameMat, poly.verts, poly.color, galleryLight);
             }
@@ -214,7 +214,7 @@ public final class PortalPlayerProjector {
     }
 
     private static void posePlayerModel(
-            PlayerModel<AbstractClientPlayer> model,
+            PlayerModel model,
             FrameLivePlayerClientCache.InterpolatedPlayer p
     ) {
         resetPart(model.head);
@@ -245,7 +245,7 @@ public final class PortalPlayerProjector {
         model.leftLeg.xRot = swingB * 1.4f;
 
         boolean crouching = (p.flags() & ModPayloads.LivePlayerState.FLAG_CROUCHING) != 0;
-        model.crouching = crouching;
+        
         if (crouching) {
             model.body.xRot = 0.5f;
             model.rightArm.xRot += 0.4f;
@@ -260,12 +260,12 @@ public final class PortalPlayerProjector {
             model.rightArm.y = 5.2f;
         }
 
-        model.hat.copyFrom(model.head);
-        model.jacket.copyFrom(model.body);
-        model.leftSleeve.copyFrom(model.leftArm);
-        model.rightSleeve.copyFrom(model.rightArm);
-        model.leftPants.copyFrom(model.leftLeg);
-        model.rightPants.copyFrom(model.rightLeg);
+        model.hat.loadPose(model.head.storePose());
+        model.jacket.loadPose(model.body.storePose());
+        model.leftSleeve.loadPose(model.leftArm.storePose());
+        model.rightSleeve.loadPose(model.rightArm.storePose());
+        model.leftPants.loadPose(model.leftLeg.storePose());
+        model.rightPants.loadPose(model.rightLeg.storePose());
     }
 
     private static void resetPart(ModelPart part) {
@@ -337,6 +337,8 @@ public final class PortalPlayerProjector {
     }
 
     private static final class QuadCollector implements VertexConsumer {
+        public VertexConsumer setLineWidth(float w){return this;}
+        public VertexConsumer setUv3(float u,float v){return this;}
         final List<CollectedQuad> quads = new ArrayList<>(128);
         private final PortalProjectionMath.VertexUV[] buf = new PortalProjectionMath.VertexUV[4];
         private int count = 0;

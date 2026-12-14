@@ -8,12 +8,12 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(ClientLevel.ClientLevelData.class)
+@Mixin(net.minecraft.world.level.Level.class)
 public abstract class ClientLevelDataMixin {
-    @Inject(method = "getDayTime", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getClockTimeTicks", at = @At("HEAD"), cancellable = true)
     private void framebound$freezeDayTime(CallbackInfoReturnable<Long> cir) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level != null && MemoryAtmosphereClient.shouldFreezeAtmosphere(mc.level)) {
+        if (mc.level != null && (Object)this==mc.level && MemoryAtmosphereClient.shouldFreezeAtmosphere(mc.level)) {
             cir.setReturnValue(MemoryAtmosphereClient.getFixedDayTime());
         }
     }

@@ -4,7 +4,7 @@ import com.framebound.ClientBridge;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.framebound.client.gui.TravelSettingsScreen;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.minecraft.client.gui.screens.ReceivingLevelScreen;
+import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import com.framebound.ModBlockEntities;
 import com.framebound.ModEntities;
 import com.framebound.ModItems;
@@ -13,7 +13,7 @@ import com.framebound.client.gui.CameraSettingsScreen;
 import com.framebound.client.gui.SinglePhotoScreen;
 import com.framebound.client.render.AlbumStandBlockEntityRenderer;
 import com.framebound.client.render.PhotoGlowLayer;
-import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
 import com.framebound.client.render.FrameboundWorldVfxRenderer;
 import com.framebound.client.render.PaintingViewpointEntityRenderer;
 import com.framebound.client.render.PhotoFrameEntityRenderer;
@@ -24,37 +24,38 @@ import com.framebound.network.ReturnStatusPayload;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
+
 
 public class FrameboundClientMod implements ClientModInitializer {
-    private static final KeyMapping TRAVEL_KEY = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-            "key.framebound.travel", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, "key.categories.framebound"));
-    public static final KeyMapping CAMERA_SETTINGS_KEY = KeyBindingHelper.registerKeyBinding(
+    public static final KeyMapping.Category CATEGORY=KeyMapping.Category.register(net.minecraft.resources.Identifier.fromNamespaceAndPath("framebound","main"));
+    private static final KeyMapping TRAVEL_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+            "key.framebound.travel", InputConstants.Type.KEYBOARD, com.mojang.blaze3d.platform.InputConstants.KEY_K, com.framebound.client.FrameboundClientMod.CATEGORY));
+    public static final KeyMapping CAMERA_SETTINGS_KEY = KeyMappingHelper.registerKeyMapping(
             new KeyMapping(
                     "key.framebound.camera_settings",
-                    InputConstants.Type.KEYSYM,
-                    GLFW.GLFW_KEY_C,
-                    "key.categories.framebound"
+                    InputConstants.Type.KEYBOARD,
+                    com.mojang.blaze3d.platform.InputConstants.KEY_C,
+                    com.framebound.client.FrameboundClientMod.CATEGORY
             )
     );
 
-    public static final KeyMapping TOGGLE_PORTAL_KEY = KeyBindingHelper.registerKeyBinding(
+    public static final KeyMapping TOGGLE_PORTAL_KEY = KeyMappingHelper.registerKeyMapping(
             new KeyMapping(
                     "key.framebound.toggle_portal_view",
-                    InputConstants.Type.KEYSYM,
-                    GLFW.GLFW_KEY_V,
-                    "key.categories.framebound"
+                    InputConstants.Type.KEYBOARD,
+                    com.mojang.blaze3d.platform.InputConstants.KEY_V,
+                    com.framebound.client.FrameboundClientMod.CATEGORY
             )
     );
 
@@ -80,12 +81,12 @@ public class FrameboundClientMod implements ClientModInitializer {
 
             @Override
             public void openSinglePhoto(InteractionHand hand) {
-                Minecraft.getInstance().setScreen(new SinglePhotoScreen(hand));
+                Minecraft.getInstance().gui.setScreen(new SinglePhotoScreen(hand));
             }
 
             @Override
             public void openStandAlbum(BlockPos pos) {
-                Minecraft.getInstance().setScreen(new AlbumScreen(pos));
+                Minecraft.getInstance().gui.setScreen(new AlbumScreen(pos));
             }
 
             @Override
@@ -94,8 +95,8 @@ public class FrameboundClientMod implements ClientModInitializer {
             }
         });
 
-        LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) ->
-                helper.register(new PhotoGlowLayer<>(renderer)));
+        LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, context) ->
+                helper.register(new PhotoGlowLayer(renderer)));
         ClientPlayNetworking.registerGlobalReceiver(ModPayloads.PhotoSubjectsPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> PhotoAfterglow.confirm(payload)));
         EntityRendererRegistry.register(ModEntities.SCENE_PROP, com.framebound.client.render.ScenePropRenderer::new);
@@ -143,8 +144,8 @@ public class FrameboundClientMod implements ClientModInitializer {
         );
 
         ScreenEvents.AFTER_INIT.register((client,screen,w,h) -> {
-            if (screen instanceof ReceivingLevelScreen) {
-                ScreenEvents.afterRender(screen).register((s,g,x,y,dt) -> { TravelClient.loading(g); PhotoEntryTransitionClient.render(g); });
+            if (screen instanceof LevelLoadingScreen) {
+                ScreenEvents.afterExtract(screen).register((s,g,x,y,dt) -> { TravelClient.loading(g); PhotoEntryTransitionClient.render(g); });
             }
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -152,8 +153,8 @@ public class FrameboundClientMod implements ClientModInitializer {
             TravelClient.update(client);
             PhotoEntryTransitionClient.tick(client);
             while (TRAVEL_KEY.consumeClick()) {
-                if (client.player != null && client.screen == null && !CameraViewfinderClient.isActive()
-                        && !CameraViewfinderClient.isPanoramaCapturing()) client.setScreen(new TravelSettingsScreen());
+                if (client.player != null && client.gui.screen() == null && !CameraViewfinderClient.isActive()
+                        && !CameraViewfinderClient.isPanoramaCapturing()) client.gui.setScreen(new TravelSettingsScreen());
             }
             CameraViewfinderClient.tick(client);
             SelfieClient.tick(client);
@@ -161,7 +162,7 @@ public class FrameboundClientMod implements ClientModInitializer {
             PhotoAfterglow.tick(client);
             MemoryAtmosphereClient.tick();
             while (CAMERA_SETTINGS_KEY.consumeClick()) {
-                if (client.player != null && client.screen == null) {
+                if (client.player != null && client.gui.screen() == null) {
                     InteractionHand cameraHand = null;
                     if (client.player.getMainHandItem().is(ModItems.CAMERA)) {
                         cameraHand = InteractionHand.MAIN_HAND;
@@ -170,12 +171,12 @@ public class FrameboundClientMod implements ClientModInitializer {
                     }
                     if (cameraHand != null) {
                         CameraViewfinderClient.deactivate();
-                        client.setScreen(new CameraSettingsScreen(cameraHand));
+                        client.gui.setScreen(new CameraSettingsScreen(cameraHand));
                     }
                 }
             }
             while (TOGGLE_PORTAL_KEY.consumeClick()) {
-                if (client.player != null && client.screen == null) {
+                if (client.player != null && client.gui.screen() == null) {
                     if (client.crosshairPickEntity instanceof PhotoFrameEntity target
                             && !target.isBridgePortal() && client.player.isShiftKeyDown()) {
                         ClientPlayNetworking.send(new ModPayloads.CycleFrameStylePayload(target.getId()));
@@ -200,9 +201,9 @@ public class FrameboundClientMod implements ClientModInitializer {
             }
         });
 
-        WorldRenderEvents.BLOCK_OUTLINE.register(AlbumStandBlockEntityRenderer::outline);
-        WorldRenderEvents.AFTER_ENTITIES.register(FrameboundWorldVfxRenderer::render);
-        WorldRenderEvents.END.register(context -> CameraViewfinderClient.onWorldRenderEnd());
+        LevelRenderEvents.BEFORE_BLOCK_OUTLINE.register(AlbumStandBlockEntityRenderer::outline);
+        LevelRenderEvents.COLLECT_SUBMITS.register(FrameboundWorldVfxRenderer::render);
+        LevelRenderEvents.END_MAIN.register(context -> CameraViewfinderClient.onWorldRenderEnd());
 
         // Fabric can disconnect on Netty IO. Texture deletion needs the active GL context.
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->

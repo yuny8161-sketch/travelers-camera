@@ -24,7 +24,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "framebound:album_stand"
+        "recipes": "framebound:album_stand"
       }
     }
   },

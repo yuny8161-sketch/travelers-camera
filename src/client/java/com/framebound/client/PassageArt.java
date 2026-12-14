@@ -3,19 +3,19 @@ package com.framebound.client;
 import com.framebound.world.Passage.Effect;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.math.Axis;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import java.util.List;
 import java.util.UUID;
 
 final class PassageArt {
-    private final GuiGraphics g;
+    private final GuiGraphicsExtractor g;
     private final int w,h,cx,cy;
     private final float t,seconds,opacity;
-    private final ResourceLocation image;
+    private final Identifier image;
 
-    private PassageArt(GuiGraphics gui,float progress,boolean reverse,ResourceLocation photo,float seconds) {
+    private PassageArt(GuiGraphicsExtractor gui,float progress,boolean reverse,Identifier photo,float seconds) {
         g=gui;
         w=g.guiWidth();
         h=g.guiHeight();
@@ -27,17 +27,17 @@ final class PassageArt {
         opacity=ease(progress/.23f)*ease((1-progress)/.28f);
     }
 
-    static void draw(GuiGraphics gui, Effect effect, float progress, boolean reverse,
-                     ResourceLocation photo,List<UUID> album,float seconds) {
+    static void draw(GuiGraphicsExtractor gui, Effect effect, float progress, boolean reverse,
+                     Identifier photo,List<UUID> album,float seconds) {
         var art=new PassageArt(gui,progress,reverse,photo,seconds);
         if (art.opacity < .002f) return;
-        gui.pose().pushPose();
+        gui.pose().pushMatrix();
         try {
-            gui.pose().translate(0,0,120);
+            gui.pose().translate(0,0);
             art.scene(effect,album);
         } finally {
-            gui.setColor(1,1,1,1);
-            gui.pose().popPose();
+            
+            gui.pose().popMatrix();
         }
     }
 
@@ -65,23 +65,22 @@ final class PassageArt {
         if (flash>0) g.fill(0,0,w,h,color(paper?0xFFF5CE:0xFFEABC,.58f*flash*flash));
     }
 
-    private void blit(ResourceLocation tex,int left,int top,int width,int height,int u,int v,int du,int dv,int tw,int th) {
+    private void blit(Identifier tex,int left,int top,int width,int height,int u,int v,int du,int dv,int tw,int th) {
         if (width<1 || height<1) return;
         if (tex==null) {
             g.fill(left,top,left+width,top+height,color(0x326064,1));
             return;
         }
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        g.setColor(1,1,1,opacity);
-        g.blit(tex,left,top,width,height,(float)u,(float)v,du,dv,tw,th);
-        g.setColor(1,1,1,1);
-        RenderSystem.disableBlend();
+
+
+
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, tex,left,top,(float)u,(float)v,width,height,du,dv,tw,th,net.minecraft.util.ARGB.white(opacity));
+
     }
 
     private int cover() { return Math.max(w,(h*16+8)/9)+4; }
 
-    private void picture(ResourceLocation tex,int x,int y,float width,int trim) {
+    private void picture(Identifier tex,int x,int y,float width,int trim) {
         int a=Math.max(1,(int)(width*.5f)), b=Math.max(1,Math.round(a*9f/16));
         if (trim!=0) border(x,y,a,b,trim);
         blit(tex,x-a,y-b,2*a,2*b,0,0,1,1,1,1);
@@ -89,8 +88,8 @@ final class PassageArt {
 
     private void border(int x,int y,int a,int b,int trim) {
         int n=Math.max(2,Math.min(10,a/20));
-        g.renderOutline(x-a-n,y-b-n,2*(a+n),2*(b+n),color(trim,.95f));
-        g.renderOutline(x-a-1,y-b-1,2*a+2,2*b+2,color(trim,1));
+        g.outline(x-a-n,y-b-n,2*(a+n),2*(b+n),color(trim,.95f));
+        g.outline(x-a-1,y-b-1,2*a+2,2*b+2,color(trim,1));
         for (int i=-1;i<=1;i+=2) for (int j=-1;j<=1;j+=2) {
             int px=x+i*(a+n/2),py=y+j*(b+n/2);
             g.fill(px-n/2,py-n/2,px+n/2+1,py+n/2+1,color(trim,1));
@@ -119,16 +118,16 @@ final class PassageArt {
             int dx=a*(i+1)/12-a/2-x,dy=b*(j+1)/8-b/2-y;
             float k=((i*41+j*71)%29)/29f;
             var pose=g.pose();
-            pose.pushPose();
-            pose.translate(cx,cy,0);
-            pose.mulPose(Axis.ZP.rotationDegrees(scatter*(28+105*k)));
-            pose.translate((x+dx*.5f)*(1+scatter*k),(y+dy*.5f)*(1+scatter*k),0);
-            pose.mulPose(Axis.YP.rotationDegrees(scatter*(140*k-70)));
-            pose.mulPose(Axis.ZP.rotationDegrees(scatter*(100*k-50)));
-            pose.translate(-dx*.5f,-dy*.5f,0);
+            pose.pushMatrix();
+            pose.translate(cx,cy);
+            pose.rotate((float)Math.toRadians(scatter*(28+105*k)));
+            pose.translate((x+dx*.5f)*(1+scatter*k),(y+dy*.5f)*(1+scatter*k));
+            pose.scale((float)Math.cos(Math.toRadians(scatter*(140*k-70))),1);
+            pose.rotate((float)Math.toRadians(scatter*(100*k-50)));
+            pose.translate(-dx*.5f,-dy*.5f);
             blit(image,0,0,dx,dy, i,j,1,1,12,8);
             if (scatter>.02f) g.fill(0,0,dx,1,color(0xFFD994,.9f*scatter));
-            pose.popPose();
+            pose.popMatrix();
         }
     }
 
@@ -163,11 +162,11 @@ final class PassageArt {
             int x=cx+sign*(int)(w*(.10f+.68f*z*z));
             int y=cy+(int)(h*((i%3)-1)*(.065f+.25f*z));
             var tex=album.isEmpty()?image:ClientPhotoTextureManager.getLocal(album.get(i%album.size()));
-            g.pose().pushPose();
-            g.pose().translate(x,y,0);
-            g.pose().mulPose(Axis.YP.rotationDegrees(sign*40));
+            g.pose().pushMatrix();
+            g.pose().translate(x,y);
+            g.pose().scale((float)Math.cos(Math.toRadians(sign*40)),1);
             picture(tex==null?image:tex,0,0,w*(.05f+.34f*z*z),0xD7B366);
-            g.pose().popPose();
+            g.pose().popMatrix();
         }
         float fly=ease((t-.38f)/.51f);
         picture(image,cx,cy,cover()*(.12f+fly*fly),0xFFE6A6);
@@ -178,19 +177,19 @@ final class PassageArt {
         picture(image,cx,cy,cover()*(.4f+.75f*ease((t-.36f)/.56f)),0);
         g.fill(0,0,w,h,color(0x2C133A,.55f));
         var pose=g.pose();
-        pose.pushPose();
-        pose.translate(cx,cy,0);
-        pose.mulPose(Axis.ZP.rotationDegrees(-360*ease(t/.77f)));
+        pose.pushMatrix();
+        pose.translate(cx,cy);
+        pose.rotate((float)Math.toRadians(-360*ease(t/.77f)));
         for (int i=0;i<60;i++) {
             int width=i%5==0?2:1;
             g.fill(-width,-r,width,-r+(i%5==0?13:5),color(0xFFE097,.95f));
-            pose.mulPose(Axis.ZP.rotationDegrees(6));
+            pose.rotate((float)Math.toRadians(6));
         }
         g.fill(-2,-r/2,2,8,color(0xFFCB79,1));
-        pose.mulPose(Axis.ZP.rotationDegrees(-1080*ease(t/.76f)));
+        pose.rotate((float)Math.toRadians(-1080*ease(t/.76f)));
         g.fill(-1,-r+17,1,12,color(0xFFF6DA,1));
         g.fill(-4,-4,4,4,color(0xFFF6DA,1));
-        pose.popPose();
+        pose.popMatrix();
     }
 
     private void frames() {

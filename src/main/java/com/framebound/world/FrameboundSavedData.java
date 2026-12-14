@@ -8,16 +8,16 @@ import com.framebound.WeatherMode;
 import com.framebound.entity.PhotoFrameEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.LongArrayTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.datafix.DataFixTypes;
+
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.saveddata.SavedData;
 
@@ -66,7 +66,7 @@ public final class FrameboundSavedData extends SavedData {
 
         public CompoundTag toTag() {
             CompoundTag tag = new CompoundTag();
-            tag.putUUID("viewpointId", viewpointId);
+            tag.store("viewpointId", net.minecraft.core.UUIDUtil.CODEC, viewpointId);
             tag.putDouble("relX", relX);
             tag.putDouble("relY", relY);
             tag.putDouble("relZ", relZ);
@@ -78,13 +78,13 @@ public final class FrameboundSavedData extends SavedData {
 
         public static MemoryViewpoint fromTag(CompoundTag tag) {
             return new MemoryViewpoint(
-                    tag.hasUUID("viewpointId") ? tag.getUUID("viewpointId") : UUID.randomUUID(),
-                    tag.getDouble("relX"),
-                    tag.getDouble("relY"),
-                    tag.getDouble("relZ"),
-                    tag.getFloat("relYaw"),
-                    tag.getString("label"),
-                    tag.contains("origin") && tag.getBoolean("origin")
+                    tag.read("viewpointId", net.minecraft.core.UUIDUtil.CODEC).isPresent() ? tag.read("viewpointId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow() : UUID.randomUUID(),
+                    tag.getDoubleOr("relX", 0d),
+                    tag.getDoubleOr("relY", 0d),
+                    tag.getDoubleOr("relZ", 0d),
+                    tag.getFloatOr("relYaw", 0f),
+                    tag.getStringOr("label", ""),
+                    tag.contains("origin") && tag.getBooleanOr("origin", false)
             );
         }
     }
@@ -99,15 +99,13 @@ public final class FrameboundSavedData extends SavedData {
     private final Map<UUID, ActiveClusterState> playerActiveCluster = new HashMap<>();
     private final Set<String> populatedCreatureContexts = new HashSet<>();
 
-    public static final SavedData.Factory<FrameboundSavedData> FACTORY = new SavedData.Factory<>(
-            FrameboundSavedData::new,
-            FrameboundSavedData::load,
-            DataFixTypes.SAVED_DATA_COMMAND_STORAGE
-    );
+    public static final SavedDataType<FrameboundSavedData> FACTORY = new SavedDataType<>(
+            Identifier.fromNamespaceAndPath("framebound", DATA_NAME), FrameboundSavedData::new,
+            CompoundTag.CODEC.xmap(FrameboundSavedData::load, data -> data.save(new CompoundTag())), null);
 
     public static FrameboundSavedData get(MinecraftServer server) {
         ServerLevel overworld = server.overworld();
-        return overworld.getDataStorage().computeIfAbsent(FACTORY, DATA_NAME);
+        return overworld.getDataStorage().computeIfAbsent(FACTORY);
     }
 
     public static int slotCenterX(int slotIndex) {
@@ -319,8 +317,7 @@ public final class FrameboundSavedData extends SavedData {
         return Optional.empty();
     }
 
-    @Override
-    public synchronized CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public synchronized CompoundTag save(CompoundTag tag) {
         tag.putInt("nextMemorySlot", this.nextMemorySlot);
         tag.putInt("nextClusterIndex", this.nextClusterIndex);
 
@@ -333,7 +330,7 @@ public final class FrameboundSavedData extends SavedData {
         ListTag returnList = new ListTag();
         for (Map.Entry<UUID, ReturnAnchor> entry : this.playerReturns.entrySet()) {
             CompoundTag r = entry.getValue().toTag();
-            r.putUUID("playerId", entry.getKey());
+            r.store("playerId", net.minecraft.core.UUIDUtil.CODEC, entry.getKey());
             returnList.add(r);
         }
         tag.put("playerReturns", returnList);
@@ -341,7 +338,7 @@ public final class FrameboundSavedData extends SavedData {
         ListTag activeList = new ListTag();
         for (Map.Entry<UUID, Integer> entry : this.playerActiveMemorySlot.entrySet()) {
             CompoundTag a = new CompoundTag();
-            a.putUUID("playerId", entry.getKey());
+            a.store("playerId", net.minecraft.core.UUIDUtil.CODEC, entry.getKey());
             a.putInt("slotIndex", entry.getValue());
             activeList.add(a);
         }
@@ -350,7 +347,7 @@ public final class FrameboundSavedData extends SavedData {
         ListTag frameList = new ListTag();
         for (Map.Entry<UUID, ActiveFrameContext> entry : this.playerActiveFrame.entrySet()) {
             CompoundTag f = entry.getValue().toTag();
-            f.putUUID("playerId", entry.getKey());
+            f.store("playerId", net.minecraft.core.UUIDUtil.CODEC, entry.getKey());
             frameList.add(f);
         }
         tag.put("playerActiveFrame", frameList);
@@ -364,7 +361,7 @@ public final class FrameboundSavedData extends SavedData {
         ListTag activeClusterList = new ListTag();
         for (Map.Entry<UUID, ActiveClusterState> entry : this.playerActiveCluster.entrySet()) {
             CompoundTag c = entry.getValue().toTag();
-            c.putUUID("playerId", entry.getKey());
+            c.store("playerId", net.minecraft.core.UUIDUtil.CODEC, entry.getKey());
             activeClusterList.add(c);
         }
         tag.put("playerActiveCluster", activeClusterList);
@@ -377,63 +374,63 @@ public final class FrameboundSavedData extends SavedData {
         return tag;
     }
 
-    public static FrameboundSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
+    public static FrameboundSavedData load(CompoundTag tag) {
         FrameboundSavedData data = new FrameboundSavedData();
-        data.nextMemorySlot = tag.getInt("nextMemorySlot");
-        data.nextClusterIndex = tag.getInt("nextClusterIndex");
+        data.nextMemorySlot = tag.getIntOr("nextMemorySlot", 0);
+        data.nextClusterIndex = tag.getIntOr("nextClusterIndex", 0);
 
-        ListTag slotList = tag.getList("memorySlots", Tag.TAG_COMPOUND);
+        ListTag slotList = tag.getListOrEmpty("memorySlots");
         for (int i = 0; i < slotList.size(); i++) {
-            MemorySlotData slot = MemorySlotData.fromTag(slotList.getCompound(i));
+            MemorySlotData slot = MemorySlotData.fromTag(slotList.getCompoundOrEmpty(i));
             data.memorySlots.put(slot.slotIndex, slot);
         }
 
-        ListTag returnList = tag.getList("playerReturns", Tag.TAG_COMPOUND);
+        ListTag returnList = tag.getListOrEmpty("playerReturns");
         for (int i = 0; i < returnList.size(); i++) {
-            CompoundTag r = returnList.getCompound(i);
-            if (r.hasUUID("playerId")) {
-                data.playerReturns.put(r.getUUID("playerId"), ReturnAnchor.fromTag(r));
+            CompoundTag r = returnList.getCompoundOrEmpty(i);
+            if (r.read("playerId", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
+                data.playerReturns.put(r.read("playerId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(), ReturnAnchor.fromTag(r));
             }
         }
 
-        ListTag activeList = tag.getList("playerActiveMemorySlot", Tag.TAG_COMPOUND);
+        ListTag activeList = tag.getListOrEmpty("playerActiveMemorySlot");
         for (int i = 0; i < activeList.size(); i++) {
-            CompoundTag a = activeList.getCompound(i);
-            if (a.hasUUID("playerId")) {
-                data.playerActiveMemorySlot.put(a.getUUID("playerId"), a.getInt("slotIndex"));
+            CompoundTag a = activeList.getCompoundOrEmpty(i);
+            if (a.read("playerId", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
+                data.playerActiveMemorySlot.put(a.read("playerId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(), a.getIntOr("slotIndex", 0));
             }
         }
 
-        ListTag frameList = tag.getList("playerActiveFrame", Tag.TAG_COMPOUND);
+        ListTag frameList = tag.getListOrEmpty("playerActiveFrame");
         for (int i = 0; i < frameList.size(); i++) {
-            CompoundTag f = frameList.getCompound(i);
-            if (f.hasUUID("playerId")) {
-                data.playerActiveFrame.put(f.getUUID("playerId"), ActiveFrameContext.fromTag(f));
+            CompoundTag f = frameList.getCompoundOrEmpty(i);
+            if (f.read("playerId", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
+                data.playerActiveFrame.put(f.read("playerId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(), ActiveFrameContext.fromTag(f));
             }
         }
 
-        if (tag.contains("galleryClusters", Tag.TAG_LIST)) {
-            ListTag clusterList = tag.getList("galleryClusters", Tag.TAG_COMPOUND);
+        if (tag.contains("galleryClusters")) {
+            ListTag clusterList = tag.getListOrEmpty("galleryClusters");
             for (int i = 0; i < clusterList.size(); i++) {
-                GalleryClusterRecord cluster = GalleryClusterRecord.fromTag(clusterList.getCompound(i));
+                GalleryClusterRecord cluster = GalleryClusterRecord.fromTag(clusterList.getCompoundOrEmpty(i));
                 data.galleryClusters.put(cluster.clusterIndex, cluster);
             }
         }
 
-        if (tag.contains("playerActiveCluster", Tag.TAG_LIST)) {
-            ListTag acList = tag.getList("playerActiveCluster", Tag.TAG_COMPOUND);
+        if (tag.contains("playerActiveCluster")) {
+            ListTag acList = tag.getListOrEmpty("playerActiveCluster");
             for (int i = 0; i < acList.size(); i++) {
-                CompoundTag c = acList.getCompound(i);
-                if (c.hasUUID("playerId")) {
-                    data.playerActiveCluster.put(c.getUUID("playerId"), ActiveClusterState.fromTag(c));
+                CompoundTag c = acList.getCompoundOrEmpty(i);
+                if (c.read("playerId", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
+                    data.playerActiveCluster.put(c.read("playerId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(), ActiveClusterState.fromTag(c));
                 }
             }
         }
 
-        if (tag.contains("populatedCreatureContexts", Tag.TAG_LIST)) {
-            ListTag popList = tag.getList("populatedCreatureContexts", Tag.TAG_STRING);
+        if (tag.contains("populatedCreatureContexts")) {
+            ListTag popList = tag.getListOrEmpty("populatedCreatureContexts");
             for (int i = 0; i < popList.size(); i++) {
-                String ctxKey = popList.getString(i);
+                String ctxKey = popList.getString(i).orElseThrow();
                 if (!ctxKey.isBlank()) {
                     data.populatedCreatureContexts.add(ctxKey);
                 }
@@ -581,7 +578,7 @@ public final class FrameboundSavedData extends SavedData {
         public CompoundTag toTag() {
             CompoundTag tag = new CompoundTag();
             tag.putInt("slotIndex", slotIndex);
-            tag.putUUID("photoId", photoId);
+            tag.store("photoId", net.minecraft.core.UUIDUtil.CODEC, photoId);
             tag.putInt("centerX", centerX);
             tag.putInt("centerY", centerY);
             tag.putInt("centerZ", centerZ);
@@ -626,49 +623,49 @@ public final class FrameboundSavedData extends SavedData {
 
         public static MemorySlotData fromTag(CompoundTag tag) {
             Set<Long> placed = new HashSet<>();
-            for (long pos : tag.getLongArray("playerPlacedBlocks")) {
+            for (long pos : tag.getLongArray("playerPlacedBlocks").orElseThrow()) {
                 placed.add(pos);
             }
-            int cx = tag.getInt("centerX");
-            int cz = tag.getInt("centerZ");
-            int rad = tag.getInt("radius");
-            int minX = tag.contains("minX") ? tag.getInt("minX") : cx - rad;
-            int maxX = tag.contains("maxX") ? tag.getInt("maxX") : cx + rad;
-            int minZ = tag.contains("minZ") ? tag.getInt("minZ") : cz - rad;
-            int maxZ = tag.contains("maxZ") ? tag.getInt("maxZ") : cz + rad;
-            float yaw = tag.contains("yaw") ? tag.getFloat("yaw") : 0.0f;
-            float pitch = tag.contains("pitch") ? tag.getFloat("pitch") : 0.0f;
-            float zoom = tag.contains("zoom") ? tag.getFloat("zoom") : 1.0f;
-            float fov = tag.contains("fovDegrees") ? tag.getFloat("fovDegrees") : 70.0f;
-            int maxRange = tag.contains("maxRange") ? tag.getInt("maxRange") : rad;
-            int coreRadius = tag.contains("coreRadius") ? tag.getInt("coreRadius") : 28;
-            int horizontalAngle = tag.contains("horizontalAngle") ? tag.getInt("horizontalAngle") : 115;
-            boolean cloudRim = !tag.contains("cloudRim") || tag.getBoolean("cloudRim");
-            String biomeId = tag.contains("biomeId") ? tag.getString("biomeId") : "minecraft:plains";
-            boolean locked = tag.contains("locked") && tag.getBoolean("locked");
+            int cx = tag.getIntOr("centerX", 0);
+            int cz = tag.getIntOr("centerZ", 0);
+            int rad = tag.getIntOr("radius", 0);
+            int minX = tag.contains("minX") ? tag.getIntOr("minX", 0) : cx - rad;
+            int maxX = tag.contains("maxX") ? tag.getIntOr("maxX", 0) : cx + rad;
+            int minZ = tag.contains("minZ") ? tag.getIntOr("minZ", 0) : cz - rad;
+            int maxZ = tag.contains("maxZ") ? tag.getIntOr("maxZ", 0) : cz + rad;
+            float yaw = tag.contains("yaw") ? tag.getFloatOr("yaw", 0f) : 0.0f;
+            float pitch = tag.contains("pitch") ? tag.getFloatOr("pitch", 0f) : 0.0f;
+            float zoom = tag.contains("zoom") ? tag.getFloatOr("zoom", 0f) : 1.0f;
+            float fov = tag.contains("fovDegrees") ? tag.getFloatOr("fovDegrees", 0f) : 70.0f;
+            int maxRange = tag.contains("maxRange") ? tag.getIntOr("maxRange", 0) : rad;
+            int coreRadius = tag.contains("coreRadius") ? tag.getIntOr("coreRadius", 0) : 28;
+            int horizontalAngle = tag.contains("horizontalAngle") ? tag.getIntOr("horizontalAngle", 0) : 115;
+            boolean cloudRim = !tag.contains("cloudRim") || tag.getBooleanOr("cloudRim", false);
+            String biomeId = tag.contains("biomeId") ? tag.getStringOr("biomeId", "") : "minecraft:plains";
+            boolean locked = tag.contains("locked") && tag.getBooleanOr("locked", false);
             EdgeStyle edgeStyle = tag.contains("edgeStyle")
-                    ? EdgeStyle.byName(tag.getString("edgeStyle"))
+                    ? EdgeStyle.byName(tag.getStringOr("edgeStyle", ""))
                     : (cloudRim ? EdgeStyle.CLOUD_LANTERN : EdgeStyle.MINIMAL_MIST);
             WeatherMode weatherMode = tag.contains("weatherMode")
-                    ? WeatherMode.byName(tag.getString("weatherMode"))
+                    ? WeatherMode.byName(tag.getStringOr("weatherMode", ""))
                     : WeatherMode.AUTO;
             PhotoFilter filter = tag.contains("filter")
-                    ? PhotoFilter.byName(tag.getString("filter"))
+                    ? PhotoFilter.byName(tag.getStringOr("filter", ""))
                     : PhotoFilter.NONE;
-            boolean applyFilterInWorld = !tag.contains("applyFilterInWorld") || tag.getBoolean("applyFilterInWorld");
+            boolean applyFilterInWorld = !tag.contains("applyFilterInWorld") || tag.getBooleanOr("applyFilterInWorld", false);
             MemorySlotData slotData = new MemorySlotData(
-                    tag.getInt("slotIndex"),
-                    tag.hasUUID("photoId") ? tag.getUUID("photoId") : UUID.randomUUID(),
+                    tag.getIntOr("slotIndex", 0),
+                    tag.read("photoId", net.minecraft.core.UUIDUtil.CODEC).isPresent() ? tag.read("photoId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow() : UUID.randomUUID(),
                     cx,
-                    tag.getInt("centerY"),
+                    tag.getIntOr("centerY", 0),
                     cz,
                     minX,
                     maxX,
                     minZ,
                     maxZ,
                     rad,
-                    tag.getInt("minY"),
-                    tag.getInt("maxY"),
+                    tag.getIntOr("minY", 0),
+                    tag.getIntOr("maxY", 0),
                     yaw,
                     pitch,
                     zoom,
@@ -678,11 +675,11 @@ public final class FrameboundSavedData extends SavedData {
                     horizontalAngle,
                     cloudRim,
                     biomeId,
-                    tag.getLong("fixedDayTime"),
-                    tag.getFloat("rainLevel"),
-                    tag.getFloat("thunderLevel"),
-                    tag.getString("title"),
-                    tag.getString("note"),
+                    tag.getLongOr("fixedDayTime", 0L),
+                    tag.getFloatOr("rainLevel", 0f),
+                    tag.getFloatOr("thunderLevel", 0f),
+                    tag.getStringOr("title", ""),
+                    tag.getStringOr("note", ""),
                     placed,
                     locked,
                     edgeStyle,
@@ -690,14 +687,14 @@ public final class FrameboundSavedData extends SavedData {
                     filter,
                     applyFilterInWorld
             );
-            slotData.windowDisplayMode = tag.contains("windowDisplayMode") ? Math.max(0, Math.min(2, tag.getInt("windowDisplayMode"))) : 0;
-            slotData.creaturesFrozen = tag.contains("creaturesFrozen") && tag.getBoolean("creaturesFrozen");
-            slotData.lightRepaired = tag.getBoolean("lightRepaired");
-            if (tag.contains("viewpoints", Tag.TAG_LIST)) {
+            slotData.windowDisplayMode = tag.contains("windowDisplayMode") ? Math.max(0, Math.min(2, tag.getIntOr("windowDisplayMode", 0))) : 0;
+            slotData.creaturesFrozen = tag.contains("creaturesFrozen") && tag.getBooleanOr("creaturesFrozen", false);
+            slotData.lightRepaired = tag.getBooleanOr("lightRepaired", false);
+            if (tag.contains("viewpoints")) {
                 slotData.viewpoints.clear();
-                ListTag vpList = tag.getList("viewpoints", Tag.TAG_COMPOUND);
+                ListTag vpList = tag.getListOrEmpty("viewpoints");
                 for (int i = 0; i < vpList.size(); i++) {
-                    slotData.viewpoints.add(MemoryViewpoint.fromTag(vpList.getCompound(i)));
+                    slotData.viewpoints.add(MemoryViewpoint.fromTag(vpList.getCompoundOrEmpty(i)));
                 }
             }
             slotData.ensureOriginViewpoint();
@@ -706,7 +703,7 @@ public final class FrameboundSavedData extends SavedData {
     }
 
     public record ReturnAnchor(
-            ResourceLocation dimension,
+            Identifier dimension,
             double x,
             double y,
             double z,
@@ -727,24 +724,24 @@ public final class FrameboundSavedData extends SavedData {
         }
 
         public static ReturnAnchor fromTag(CompoundTag tag) {
-            ResourceLocation dim = ResourceLocation.tryParse(tag.getString("dimension"));
+            Identifier dim = Identifier.tryParse(tag.getStringOr("dimension", ""));
             if (dim == null) {
                 dim = FrameboundMod.OVERWORLD_ID;
             }
             return new ReturnAnchor(
                     dim,
-                    tag.getDouble("x"),
-                    tag.getDouble("y"),
-                    tag.getDouble("z"),
-                    tag.getFloat("yaw"),
-                    tag.getFloat("pitch"),
-                    tag.getString("summary")
+                    tag.getDoubleOr("x", 0d),
+                    tag.getDoubleOr("y", 0d),
+                    tag.getDoubleOr("z", 0d),
+                    tag.getFloatOr("yaw", 0f),
+                    tag.getFloatOr("pitch", 0f),
+                    tag.getStringOr("summary", "")
             );
         }
     }
 
     public record ActiveFrameContext(
-            ResourceLocation wallDimension,
+            Identifier wallDimension,
             UUID frameEntityId,
             double frameX,
             double frameY,
@@ -753,7 +750,7 @@ public final class FrameboundSavedData extends SavedData {
         public CompoundTag toTag() {
             CompoundTag tag = new CompoundTag();
             tag.putString("wallDimension", wallDimension.toString());
-            tag.putUUID("frameEntityId", frameEntityId);
+            tag.store("frameEntityId", net.minecraft.core.UUIDUtil.CODEC, frameEntityId);
             tag.putDouble("frameX", frameX);
             tag.putDouble("frameY", frameY);
             tag.putDouble("frameZ", frameZ);
@@ -761,17 +758,17 @@ public final class FrameboundSavedData extends SavedData {
         }
 
         public static ActiveFrameContext fromTag(CompoundTag tag) {
-            ResourceLocation dim = ResourceLocation.tryParse(tag.getString("wallDimension"));
+            Identifier dim = Identifier.tryParse(tag.getStringOr("wallDimension", ""));
             if (dim == null) {
                 dim = FrameboundMod.OVERWORLD_ID;
             }
-            UUID entityId = tag.hasUUID("frameEntityId") ? tag.getUUID("frameEntityId") : new UUID(0L, 0L);
+            UUID entityId = tag.read("frameEntityId", net.minecraft.core.UUIDUtil.CODEC).isPresent() ? tag.read("frameEntityId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow() : new UUID(0L, 0L);
             return new ActiveFrameContext(
                     dim,
                     entityId,
-                    tag.getDouble("frameX"),
-                    tag.getDouble("frameY"),
-                    tag.getDouble("frameZ")
+                    tag.getDoubleOr("frameX", 0d),
+                    tag.getDoubleOr("frameY", 0d),
+                    tag.getDoubleOr("frameZ", 0d)
             );
         }
     }
@@ -785,7 +782,7 @@ public final class FrameboundSavedData extends SavedData {
         }
 
         public static ActiveClusterState fromTag(CompoundTag tag) {
-            return new ActiveClusterState(tag.getInt("clusterIndex"), tag.getInt("islandIndex"));
+            return new ActiveClusterState(tag.getIntOr("clusterIndex", 0), tag.getIntOr("islandIndex", 0));
         }
     }
 
@@ -851,13 +848,13 @@ public final class FrameboundSavedData extends SavedData {
 
         public CompoundTag toTag() {
             CompoundTag tag = new CompoundTag();
-            tag.putUUID("wallFrameId", wallFrameId);
+            tag.store("wallFrameId", net.minecraft.core.UUIDUtil.CODEC, wallFrameId);
             tag.putDouble("wallX", wallX);
             tag.putDouble("wallY", wallY);
             tag.putDouble("wallZ", wallZ);
             tag.putByte("wallFacing", (byte) wallFacing.get2DDataValue());
             tag.putInt("canonicalSlotIndex", canonicalSlotIndex);
-            tag.putUUID("photoId", photoId);
+            tag.store("photoId", net.minecraft.core.UUIDUtil.CODEC, photoId);
             tag.putString("title", title);
             tag.putInt("centerX", centerX);
             tag.putInt("centerY", centerY);
@@ -873,25 +870,25 @@ public final class FrameboundSavedData extends SavedData {
 
         public static GalleryIslandNode fromTag(CompoundTag tag) {
             Rotation[] rots = Rotation.values();
-            Rotation rot = rots[Math.floorMod(tag.getInt("rotation"), rots.length)];
+            Rotation rot = rots[Math.floorMod(tag.getIntOr("rotation", 0), rots.length)];
             return new GalleryIslandNode(
-                    tag.hasUUID("wallFrameId") ? tag.getUUID("wallFrameId") : new UUID(0L, 0L),
-                    tag.getDouble("wallX"),
-                    tag.getDouble("wallY"),
-                    tag.getDouble("wallZ"),
-                    Direction.from2DDataValue(tag.getByte("wallFacing")),
-                    tag.getInt("canonicalSlotIndex"),
-                    tag.hasUUID("photoId") ? tag.getUUID("photoId") : new UUID(0L, 0L),
-                    tag.getString("title"),
-                    tag.getInt("centerX"),
-                    tag.getInt("centerY"),
-                    tag.getInt("centerZ"),
+                    tag.read("wallFrameId", net.minecraft.core.UUIDUtil.CODEC).isPresent() ? tag.read("wallFrameId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow() : new UUID(0L, 0L),
+                    tag.getDoubleOr("wallX", 0d),
+                    tag.getDoubleOr("wallY", 0d),
+                    tag.getDoubleOr("wallZ", 0d),
+                    Direction.from2DDataValue(tag.getByteOr("wallFacing", (byte)0)),
+                    tag.getIntOr("canonicalSlotIndex", 0),
+                    tag.read("photoId", net.minecraft.core.UUIDUtil.CODEC).isPresent() ? tag.read("photoId", net.minecraft.core.UUIDUtil.CODEC).orElseThrow() : new UUID(0L, 0L),
+                    tag.getStringOr("title", ""),
+                    tag.getIntOr("centerX", 0),
+                    tag.getIntOr("centerY", 0),
+                    tag.getIntOr("centerZ", 0),
                     rot,
-                    tag.getFloat("alignedYaw"),
-                    tag.getInt("minChunkX"),
-                    tag.getInt("maxChunkX"),
-                    tag.getInt("minChunkZ"),
-                    tag.getInt("maxChunkZ")
+                    tag.getFloatOr("alignedYaw", 0f),
+                    tag.getIntOr("minChunkX", 0),
+                    tag.getIntOr("maxChunkX", 0),
+                    tag.getIntOr("minChunkZ", 0),
+                    tag.getIntOr("maxChunkZ", 0)
             );
         }
     }
@@ -1121,25 +1118,25 @@ public final class FrameboundSavedData extends SavedData {
         }
 
         public static GalleryBridgeSpan fromTag(CompoundTag tag) {
-            int minX = tag.getInt("minX");
-            int maxX = tag.getInt("maxX");
-            int minZ = tag.getInt("minZ");
-            int maxZ = tag.getInt("maxZ");
-            boolean alongZ = tag.getBoolean("alongZ");
-            int gatewayStartX = tag.contains("gatewayStartX") ? tag.getInt("gatewayStartX") : (alongZ ? minZ : minX);
-            int gatewayEndX = tag.contains("gatewayEndX") ? tag.getInt("gatewayEndX") : (alongZ ? maxZ : maxX);
+            int minX = tag.getIntOr("minX", 0);
+            int maxX = tag.getIntOr("maxX", 0);
+            int minZ = tag.getIntOr("minZ", 0);
+            int maxZ = tag.getIntOr("maxZ", 0);
+            boolean alongZ = tag.getBooleanOr("alongZ", false);
+            int gatewayStartX = tag.contains("gatewayStartX") ? tag.getIntOr("gatewayStartX", 0) : (alongZ ? minZ : minX);
+            int gatewayEndX = tag.contains("gatewayEndX") ? tag.getIntOr("gatewayEndX", 0) : (alongZ ? maxZ : maxX);
             int defCross = alongZ ? (minX + maxX) / 2 : (minZ + maxZ) / 2;
-            int startCross = tag.contains("startCross") ? tag.getInt("startCross") : defCross;
-            int endCross = tag.contains("endCross") ? tag.getInt("endCross") : defCross;
-            boolean hasRailway = tag.getBoolean("hasRailway");
+            int startCross = tag.contains("startCross") ? tag.getIntOr("startCross", 0) : defCross;
+            int endCross = tag.contains("endCross") ? tag.getIntOr("endCross", 0) : defCross;
+            boolean hasRailway = tag.getBooleanOr("hasRailway", false);
             return new GalleryBridgeSpan(
-                    tag.getInt("leftIndex"),
-                    tag.getInt("rightIndex"),
-                    tag.getInt("midX"),
+                    tag.getIntOr("leftIndex", 0),
+                    tag.getIntOr("rightIndex", 0),
+                    tag.getIntOr("midX", 0),
                     minX,
                     maxX,
-                    tag.getInt("minY"),
-                    tag.getInt("maxY"),
+                    tag.getIntOr("minY", 0),
+                    tag.getIntOr("maxY", 0),
                     minZ,
                     maxZ,
                     gatewayStartX,
@@ -1148,19 +1145,19 @@ public final class FrameboundSavedData extends SavedData {
                     startCross,
                     endCross,
                     hasRailway,
-                    tag.getInt("railStartX"),
-                    tag.getInt("railStartY"),
-                    tag.getInt("railStartZ"),
-                    tag.getInt("railEndX"),
-                    tag.getInt("railEndY"),
-                    tag.getInt("railEndZ")
+                    tag.getIntOr("railStartX", 0),
+                    tag.getIntOr("railStartY", 0),
+                    tag.getIntOr("railStartZ", 0),
+                    tag.getIntOr("railEndX", 0),
+                    tag.getIntOr("railEndY", 0),
+                    tag.getIntOr("railEndZ", 0)
             );
         }
     }
 
     public static final class GalleryClusterRecord {
         public final int clusterIndex;
-        public final ResourceLocation wallDimension;
+        public final Identifier wallDimension;
         public final List<GalleryIslandNode> islands;
         public final List<GalleryBridgeSpan> bridges;
         public final int layoutVersion;
@@ -1170,7 +1167,7 @@ public final class FrameboundSavedData extends SavedData {
 
         public GalleryClusterRecord(
                 int clusterIndex,
-                ResourceLocation wallDimension,
+                Identifier wallDimension,
                 List<GalleryIslandNode> islands,
                 List<GalleryBridgeSpan> bridges
         ) {
@@ -1179,7 +1176,7 @@ public final class FrameboundSavedData extends SavedData {
 
         public GalleryClusterRecord(
                 int clusterIndex,
-                ResourceLocation wallDimension,
+                Identifier wallDimension,
                 List<GalleryIslandNode> islands,
                 List<GalleryBridgeSpan> bridges,
                 int layoutVersion
@@ -1287,34 +1284,34 @@ public final class FrameboundSavedData extends SavedData {
         }
 
         public static GalleryClusterRecord fromTag(CompoundTag tag) {
-            ResourceLocation dim = ResourceLocation.tryParse(tag.getString("wallDimension"));
+            Identifier dim = Identifier.tryParse(tag.getStringOr("wallDimension", ""));
             if (dim == null) {
                 dim = FrameboundMod.OVERWORLD_ID;
             }
-            ListTag islandList = tag.getList("islands", Tag.TAG_COMPOUND);
+            ListTag islandList = tag.getListOrEmpty("islands");
             List<GalleryIslandNode> islands = new ArrayList<>(islandList.size());
             for (int i = 0; i < islandList.size(); i++) {
-                islands.add(GalleryIslandNode.fromTag(islandList.getCompound(i)));
+                islands.add(GalleryIslandNode.fromTag(islandList.getCompoundOrEmpty(i)));
             }
-            ListTag bridgeList = tag.getList("bridges", Tag.TAG_COMPOUND);
+            ListTag bridgeList = tag.getListOrEmpty("bridges");
             List<GalleryBridgeSpan> bridges = new ArrayList<>(bridgeList.size());
             for (int i = 0; i < bridgeList.size(); i++) {
-                bridges.add(GalleryBridgeSpan.fromTag(bridgeList.getCompound(i)));
+                bridges.add(GalleryBridgeSpan.fromTag(bridgeList.getCompoundOrEmpty(i)));
             }
-            int layoutVersion = tag.contains("layoutVersion") ? tag.getInt("layoutVersion") : 1;
+            int layoutVersion = tag.contains("layoutVersion") ? tag.getIntOr("layoutVersion", 0) : 1;
             GalleryClusterRecord record = new GalleryClusterRecord(
-                    tag.getInt("clusterIndex"), dim, islands, bridges, layoutVersion);
+                    tag.getIntOr("clusterIndex", 0), dim, islands, bridges, layoutVersion);
             if (!tag.contains("copiedChunks")) {
                 record.copiedUnknown = true;
             } else {
-                long[] copied = tag.getLongArray("copiedChunks");
+                long[] copied = tag.getLongArray("copiedChunks").orElseThrow();
                 for (long key : copied) {
                     record.copiedChunks.add(key);
                 }
-                record.copiedUnknown = tag.getBoolean("copiedUnknown");
+                record.copiedUnknown = tag.getBooleanOr("copiedUnknown", false);
             }
-            long[] pendingKeys = tag.getLongArray("pendingKeys");
-            int[] pendingIslands = tag.getIntArray("pendingIslands");
+            long[] pendingKeys = tag.getLongArray("pendingKeys").orElseThrow();
+            int[] pendingIslands = tag.getIntArray("pendingIslands").orElseThrow();
             int count = Math.min(pendingKeys.length, pendingIslands.length);
             for (int i = 0; i < count; i++) {
                 record.pendingChunks.put(pendingKeys[i], pendingIslands[i]);

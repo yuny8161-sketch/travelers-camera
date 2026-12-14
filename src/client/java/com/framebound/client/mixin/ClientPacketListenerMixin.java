@@ -45,7 +45,7 @@ public abstract class ClientPacketListenerMixin {
         for (int i = 0; i < sections.length; i++) {
             emptyFlags[i] = sections[i].hasOnlyAir();
         }
-        int[] range = ChunkLightingHelper.computeDirtySectionRange(emptyFlags, this.level.getMinSection());
+        int[] range = ChunkLightingHelper.computeDirtySectionRange(emptyFlags, this.level.getMinSectionY());
         if (range != null) {
             for (int secY = range[0]; secY <= range[1]; secY++) {
                 this.level.setSectionDirtyWithNeighbors(x, secY, z);
@@ -58,7 +58,7 @@ public abstract class ClientPacketListenerMixin {
     private void framebound$commitLightAndDirtySections(
             int x,
             int z,
-            ClientboundLightUpdatePacketData data,
+            ClientboundLightUpdatePacketData data, boolean update,
             CallbackInfo ci
     ) {
         if (this.level == null || !MemoryAtmosphereClient.isInMemoryWorld(this.level)) {
@@ -68,12 +68,12 @@ public abstract class ClientPacketListenerMixin {
         lightEngine.runLightUpdates();
 
         int minLightSec = lightEngine.getMinLightSection();
-        int minSec = this.level.getMinSection();
-        int maxSec = this.level.getMaxSection();
-        BitSet skyMask = data.getSkyYMask();
-        BitSet emptySkyMask = data.getEmptySkyYMask();
-        BitSet blockMask = data.getBlockYMask();
-        BitSet emptyBlockMask = data.getEmptyBlockYMask();
+        int minSec = this.level.getMinSectionY();
+        int maxSec = this.level.getMaxSectionY()+1;
+        BitSet skyMask = data.skyYMask();
+        BitSet emptySkyMask = data.emptySkyYMask();
+        BitSet blockMask = data.blockYMask();
+        BitSet emptyBlockMask = data.emptyBlockYMask();
 
         int[] range = ChunkLightingHelper.computeMaskDirtySectionRange(
                 skyMask, emptySkyMask, blockMask, emptyBlockMask, minLightSec, minSec, maxSec);

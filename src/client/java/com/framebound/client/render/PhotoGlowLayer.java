@@ -1,29 +1,22 @@
 package com.framebound.client.render;
 
-import com.framebound.client.PhotoAfterglow;
-import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import com.mojang.blaze3d.vertex.PoseStack;
 
-/** Use the animated parent model and depth testing so the glow stays on the subject. */
-public final class PhotoGlowLayer<T extends LivingEntity, M extends EntityModel<T>> extends RenderLayer<T, M> {
-    public PhotoGlowLayer(RenderLayerParent<T, M> parent) {
-        super(parent);
+public final class PhotoGlowLayer<S extends LivingEntityRenderState,M extends EntityModel<? super S>> extends RenderLayer<S,M>{
+    private static final java.util.Map<LivingEntityRenderState,Integer> colors=java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    private final LivingEntityRenderer<?,S,M> parent;
+    public PhotoGlowLayer(LivingEntityRenderer<?,S,M> parent){super(parent);this.parent=parent;}
+    public static void setTint(LivingEntityRenderState state,int tint){
+        if(tint==0)colors.remove(state);else colors.put(state,tint);
     }
-
-    @Override
-    public void render(PoseStack pose, MultiBufferSource buffers, int light, T entity,
-                       float swing, float amount, float partial, float age, float yaw, float pitch) {
-        int tint = PhotoAfterglow.tint(entity);
-        if (tint == 0) return;
-        var material = RenderType.entityTranslucentEmissive(getTextureLocation(entity), false);
-        getParentModel().renderToBuffer(pose, buffers.getBuffer(material), LightTexture.FULL_BRIGHT,
-                OverlayTexture.NO_OVERLAY, tint);
+    public void submit(PoseStack pose,SubmitNodeCollector nodes,int light,S state,float yaw,float pitch){
+        int tint=colors.getOrDefault(state,0);
+        if(tint==0)return;
+        nodes.submitModel(getParentModel(),state,pose,net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucentEmissive(parent.getTextureLocation(state)),net.minecraft.util.LightCoordsUtil.FULL_BRIGHT,net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,tint);
     }
 }

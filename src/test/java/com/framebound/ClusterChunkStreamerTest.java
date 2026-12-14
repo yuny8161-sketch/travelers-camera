@@ -21,10 +21,10 @@ public class ClusterChunkStreamerTest {
 
     @Test
     void selectNearestPicksClosestWithinRadiusAndRespectsMax() {
-        long c00 = ChunkPos.asLong(0, 0);
-        long c10 = ChunkPos.asLong(1, 0);
-        long c33 = ChunkPos.asLong(3, 3);
-        long c20 = ChunkPos.asLong(20, 20);
+        long c00 = ChunkPos.pack(0, 0);
+        long c10 = ChunkPos.pack(1, 0);
+        long c33 = ChunkPos.pack(3, 3);
+        long c20 = ChunkPos.pack(20, 20);
         Set<Long> pending = Set.of(c00, c10, c33, c20);
 
         List<Long> picked = ClusterChunkStreamer.selectNearest(pending, List.of(new int[]{0, 0}), 4, 2);
@@ -40,9 +40,9 @@ public class ClusterChunkStreamerTest {
 
     @Test
     void selectNearestCombinesMultiplePlayersAndDeduplicates() {
-        long c10 = ChunkPos.asLong(1, 0);
-        long c19 = ChunkPos.asLong(20, 19);
-        long c20 = ChunkPos.asLong(20, 20);
+        long c10 = ChunkPos.pack(1, 0);
+        long c19 = ChunkPos.pack(20, 19);
+        long c20 = ChunkPos.pack(20, 20);
         Set<Long> pending = Set.of(c10, c19, c20);
 
         List<Long> picked = ClusterChunkStreamer.selectNearest(

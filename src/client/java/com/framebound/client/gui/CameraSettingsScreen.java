@@ -11,13 +11,13 @@ import com.framebound.world.MemorySnapshotBuilder;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
@@ -28,8 +28,8 @@ public class CameraSettingsScreen extends Screen {
     private static final int PREVIEW_SIZE = 160;
     private static final double SCALE_BLOCKS = 272.0;
 
-    private static final ResourceLocation PREVIEW_TEX_ID =
-            ResourceLocation.fromNamespaceAndPath(FrameboundMod.MOD_ID, "camera_settings_preview");
+    private static final Identifier PREVIEW_TEX_ID =
+            Identifier.fromNamespaceAndPath(FrameboundMod.MOD_ID, "camera_settings_preview");
 
     private final InteractionHand hand;
     private int forwardRange;
@@ -82,7 +82,7 @@ public class CameraSettingsScreen extends Screen {
         this.clientRenderBlocks = mc.options.getEffectiveRenderDistance() * 16;
 
         if (this.previewTexture == null) {
-            this.previewTexture = new DynamicTexture(PREVIEW_SIZE, PREVIEW_SIZE, false);
+            this.previewTexture = new DynamicTexture(()->"framebound photo", PREVIEW_SIZE, PREVIEW_SIZE, false);
             mc.getTextureManager().register(PREVIEW_TEX_ID, this.previewTexture);
         }
 
@@ -358,7 +358,7 @@ public class CameraSettingsScreen extends Screen {
                     argb = 0xFFFFF4D2;
                 }
 
-                img.setPixelRGBA(px, py, abgr(argb));
+                img.setPixel(px,py,net.minecraft.util.ARGB.fromABGR(abgr(argb)));
             }
         }
 
@@ -376,68 +376,68 @@ public class CameraSettingsScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(graphics, mouseX, mouseY, partialTick);
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractBackground(graphics, mouseX, mouseY, partialTick);
         int lx = leftX();
         int ty = topY();
 
         graphics.fill(lx - 4, ty - 4, lx + PANEL_W + 4, ty + PANEL_H + 4, 0xFF4B2B1E);
-        graphics.renderOutline(lx - 4, ty - 4, PANEL_W + 8, PANEL_H + 8, 0xFFD9AE62);
+        graphics.outline(lx - 4, ty - 4, PANEL_W + 8, PANEL_H + 8, 0xFFD9AE62);
         graphics.fill(lx, ty, lx + PANEL_W, ty + PANEL_H, 0xFFF3E7D0);
 
-        graphics.drawString(this.font, Component.translatable("gui.framebound.settings.title"), lx + 14, ty + 10, 0xFF4A2E1B, false);
-        graphics.drawString(this.font, Component.translatable("gui.framebound.settings.presets"), lx + 184, ty + 156, 0xFF5A4430, false);
+        graphics.text(this.font, Component.translatable("gui.framebound.settings.title"), lx + 14, ty + 10, 0xFF4A2E1B, false);
+        graphics.text(this.font, Component.translatable("gui.framebound.settings.presets"), lx + 184, ty + 156, 0xFF5A4430, false);
 
         // Film filter palette strip
         int ctrlX = lx + 184;
         int ctrlW = PANEL_W - 198;
         int paletteY = ty + 190;
         graphics.fill(ctrlX, paletteY, ctrlX + ctrlW, paletteY + 26, 0xFFE5D4B7);
-        graphics.renderOutline(ctrlX, paletteY, ctrlW, 26, 0xFFB89E7A);
+        graphics.outline(ctrlX, paletteY, ctrlW, 26, 0xFFB89E7A);
         int[] swatches = filter.swatchColors();
         int swatchW = 14;
         for (int i = 0; i < swatches.length; i++) {
             int sx = ctrlX + 5 + i * (swatchW + 2);
             graphics.fill(sx, paletteY + 6, sx + swatchW, paletteY + 20, swatches[i]);
-            graphics.renderOutline(sx, paletteY + 6, swatchW, 14, 0xFF4A2E1B);
+            graphics.outline(sx, paletteY + 6, swatchW, 14, 0xFF4A2E1B);
         }
         Component filterDesc = Component.translatable("gui.framebound.settings.filter_strip",
                 Component.translatable(filter.translationKey()));
-        graphics.drawString(this.font, filterDesc, ctrlX + 74, paletteY + 9, 0xFF4A2E1B, false);
+        graphics.text(this.font, filterDesc, ctrlX + 74, paletteY + 9, 0xFF4A2E1B, false);
 
         // Preview diagram frame
         int px = lx + 14;
         int py = ty + 24;
         graphics.fill(px - 2, py - 2, px + PREVIEW_SIZE + 2, py + PREVIEW_SIZE + 2, 0xFF2B231D);
-        graphics.renderOutline(px - 2, py - 2, PREVIEW_SIZE + 4, PREVIEW_SIZE + 4, 0xFFB89E7A);
+        graphics.outline(px - 2, py - 2, PREVIEW_SIZE + 4, PREVIEW_SIZE + 4, 0xFFB89E7A);
         if (this.previewTexture != null) {
-            graphics.blit(PREVIEW_TEX_ID, px, py, PREVIEW_SIZE, PREVIEW_SIZE, 0.0f, 0.0f, 1, 1, 1, 1);
+            graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, PREVIEW_TEX_ID,px,py,0.0f,0.0f,PREVIEW_SIZE,PREVIEW_SIZE,1, 1, 1, 1);
         }
 
-        graphics.drawCenteredString(this.font, Component.translatable("gui.framebound.settings.front_dir"),
+        graphics.centeredText(this.font, Component.translatable("gui.framebound.settings.front_dir"),
                 px + PREVIEW_SIZE / 2, py + 4, 0xFFDCE6EE);
 
         int infoY = py + PREVIEW_SIZE + 6;
         String speedKey = estimatedChunks <= 35 ? "gui.framebound.settings.speed_fast"
                 : (estimatedChunks <= 120 ? "gui.framebound.settings.speed_medium" : "gui.framebound.settings.speed_large");
-        graphics.drawString(this.font,
+        graphics.text(this.font,
                 Component.translatable("gui.framebound.settings.stats", estimatedChunks, Component.translatable(speedKey)),
                 px, infoY, 0xFF4A2E1B, false);
 
         if (forwardRange > clientRenderBlocks) {
-            graphics.drawString(this.font,
+            graphics.text(this.font,
                     Component.translatable("gui.framebound.settings.render_warn", clientRenderBlocks),
                     px, infoY + 11, 0xFFB84A1E, false);
         } else {
-            graphics.drawString(this.font,
+            graphics.text(this.font,
                     Component.translatable("gui.framebound.settings.legend"),
                     px, infoY + 11, 0xFF6B5640, false);
         }
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override

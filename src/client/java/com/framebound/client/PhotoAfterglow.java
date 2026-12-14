@@ -3,9 +3,9 @@ package com.framebound.client;
 import com.framebound.PhotoKind;
 import com.framebound.network.ModPayloads;
 import com.framebound.world.PhotoPulse;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -77,7 +77,7 @@ public final class PhotoAfterglow {
         return alpha == 0 ? 0 : (alpha << 24) | (self ? 0xBD86FF : 0x62FFAE);
     }
 
-    void renderLight(GuiGraphics g) {
+    void renderLight(GuiGraphicsExtractor g) {
         float power = strength();
         if (power <= 0) return;
         int w = g.guiWidth(), h = g.guiHeight();

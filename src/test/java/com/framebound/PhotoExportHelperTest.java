@@ -1,6 +1,6 @@
 package com.framebound;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -28,7 +28,7 @@ class PhotoExportHelperTest {
                 title,
                 "",
                 "minecraft:cherry_grove",
-                ResourceLocation.withDefaultNamespace("overworld"),
+                Identifier.withDefaultNamespace("overworld"),
                 0, 64, 0,
                 0f, 0f,
                 1000L,

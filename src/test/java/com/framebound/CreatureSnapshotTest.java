@@ -18,14 +18,14 @@ class CreatureSnapshotTest {
     void sanitizeRawNbtStripsIdentityAndTransientStateWhileKeepingVariants() {
         CompoundTag raw = new CompoundTag();
         raw.putString("id", "minecraft:axolotl");
-        raw.putUUID("UUID", UUID.randomUUID());
+        raw.store("UUID", net.minecraft.core.UUIDUtil.CODEC, UUID.randomUUID());
         raw.putInt("Variant", 4); // Blue axolotl variant
         raw.putString("CustomName", "\"Little Blue\"");
         raw.putFloat("Health", 14.0f);
         raw.put("Brain", new CompoundTag());
         raw.put("Leash", new CompoundTag());
         raw.put("Passengers", new ListTag());
-        raw.putUUID("AngryAt", UUID.randomUUID());
+        raw.store("AngryAt", net.minecraft.core.UUIDUtil.CODEC, UUID.randomUUID());
         raw.putInt("AngerTime", 400);
         raw.putBoolean("Invulnerable", true);
         raw.putBoolean("NoAI", true);
@@ -43,12 +43,12 @@ class CreatureSnapshotTest {
         raw.put("Pos", oldPos);
 
         CompoundTag clean = CreatureSnapshotHelper.sanitizeRawNbt(raw);
-        assertEquals("minecraft:axolotl", clean.getString("id"));
-        assertEquals(4, clean.getInt("Variant"));
-        assertEquals("\"Little Blue\"", clean.getString("CustomName"));
-        assertEquals(14.0f, clean.getFloat("Health"));
+        assertEquals("minecraft:axolotl", clean.getStringOr("id", ""));
+        assertEquals(4, clean.getIntOr("Variant", 0));
+        assertEquals("\"Little Blue\"", clean.getStringOr("CustomName", ""));
+        assertEquals(14.0f, clean.getFloatOr("Health", 0f));
 
-        assertFalse(clean.hasUUID("UUID"));
+        assertFalse(clean.read("UUID", net.minecraft.core.UUIDUtil.CODEC).isPresent());
         assertFalse(clean.contains("Pos"));
         assertFalse(clean.contains("Brain"));
         assertFalse(clean.contains("Leash"));
@@ -66,16 +66,16 @@ class CreatureSnapshotTest {
 
         // Prepare spawn tag at a new release position and orientation
         CompoundTag spawn = CreatureSnapshotHelper.prepareSpawnTag(clean, 12.5, 80.0, -30.5, 135.0f, 140.0f, -5.0f);
-        assertFalse(spawn.hasUUID("UUID"));
-        ListTag pos = spawn.getList("Pos", Tag.TAG_DOUBLE);
-        assertEquals(12.5, pos.getDouble(0));
-        assertEquals(80.0, pos.getDouble(1));
-        assertEquals(-30.5, pos.getDouble(2));
+        assertFalse(spawn.read("UUID", net.minecraft.core.UUIDUtil.CODEC).isPresent());
+        ListTag pos = spawn.getListOrEmpty("Pos");
+        assertEquals(12.5, pos.getDouble(0).orElseThrow());
+        assertEquals(80.0, pos.getDouble(1).orElseThrow());
+        assertEquals(-30.5, pos.getDouble(2).orElseThrow());
 
-        ListTag rot = spawn.getList("Rotation", Tag.TAG_FLOAT);
-        assertEquals(135.0f, rot.getFloat(0));
-        assertEquals(-5.0f, rot.getFloat(1));
-        assertEquals(140.0f, spawn.getFloat("HeadYaw"));
+        ListTag rot = spawn.getListOrEmpty("Rotation");
+        assertEquals(135.0f, rot.getFloat(0).orElseThrow());
+        assertEquals(-5.0f, rot.getFloat(1).orElseThrow());
+        assertEquals(140.0f, spawn.getFloatOr("HeadYaw", 0f));
 
         // Zero or negative health must be stripped so released mobs don't die instantly
         CompoundTag deadMob = new CompoundTag();

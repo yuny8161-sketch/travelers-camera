@@ -5,7 +5,7 @@
 	"client": [
 		"AlbumFontAccessor",
         "TravelUseMixin",
-        "EntryInputMixin",
+        "EntryInputMixin","MoveAccessor",
         "CameraMixin",
 		"GameRendererMixin",
 		"ItemInHandRendererMixin",

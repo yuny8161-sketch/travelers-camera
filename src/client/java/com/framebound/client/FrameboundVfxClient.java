@@ -3,7 +3,7 @@ package com.framebound.client;
 import com.framebound.network.ModPayloads;
 import com.framebound.world.VisualSpectacleMath;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
 
@@ -341,7 +341,7 @@ public final class FrameboundVfxClient {
         return SUMMON_DURATION_TICKS;
     }
 
-    public static void renderHudTransitions(GuiGraphics graphics, float partialTick) {
+    public static void renderHudTransitions(GuiGraphicsExtractor graphics, float partialTick) {
         Minecraft mc = Minecraft.getInstance();
         int sw = mc.getWindow().getGuiScaledWidth();
         int sh = mc.getWindow().getGuiScaledHeight();

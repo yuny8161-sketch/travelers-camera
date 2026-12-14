@@ -9,10 +9,10 @@ import static com.framebound.world.PhotoEntryTransitionMath.*;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.ReceivingLevelScreen;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
@@ -73,7 +73,7 @@ public final class PhotoEntryTransitionClient {
             return;
         }
         current=new PhotoEntryTransitionClient(photo.photoId(),rect,500,null,action);
-        Minecraft.getInstance().setScreen(null);
+        Minecraft.getInstance().gui.setScreen(null);
     }
 
     public static void beginFromWallFrame(PhotoFrameEntity frame, boolean walk) {
@@ -86,11 +86,11 @@ public final class PhotoEntryTransitionClient {
             return;
         }
         var mc=Minecraft.getInstance();
-        var camera=mc.gameRenderer.getMainCamera();
-        Vec3 origin=camera.getPosition();
-        Vec3 normal=Vec3.atLowerCornerOf(frame.getDirection().getNormal());
+        var camera=mc.gameRenderer.mainCamera();
+        Vec3 origin=camera.position();
+        Vec3 normal=Vec3.atLowerCornerOf(frame.getDirection().getUnitVec3i());
         Vec3 center=frame.getBoundingBox().getCenter();
-        Vec3 aim=Vec3.directionFromRotation(camera.getXRot(),camera.getYRot());
+        Vec3 aim=Vec3.directionFromRotation(camera.xRot(),camera.yRot());
         double distance=origin.subtract(center).dot(normal);
         double depth=cameraTravel(distance);
         // Keep the crosshair's point on the canvas, with a gentle correction towards its centre.
@@ -120,7 +120,7 @@ public final class PhotoEntryTransitionClient {
         Runnable action=()->ClientPlayNetworking.send(new ModPayloads.ReturnOriginPayload());
         if (!PassageOptions.reverse || PassageOptions.mode.equals("OFF")) action.run();
         else current=new PhotoEntryTransitionClient(null,null,250,null,action);
-        Minecraft.getInstance().setScreen(null);
+        Minecraft.getInstance().gui.setScreen(null);
     }
 
     public static void raise(InteractionHand hand, PhotoMetadata photo) {
@@ -140,7 +140,7 @@ public final class PhotoEntryTransitionClient {
         if (now-a.began<250) {
             current=null;
             var mc=Minecraft.getInstance();
-            if (mc.screen==null && mc.player!=null && mc.player.isAlive() && !CameraViewfinderClient.isPanoramaCapturing())
+            if (mc.gui.screen()==null && mc.player!=null && mc.player.isAlive() && !CameraViewfinderClient.isPanoramaCapturing())
                 ClientBridge.get().openSinglePhoto(a.hand);
         } else {
             a.raised=a.progress(now);
@@ -191,14 +191,14 @@ public final class PhotoEntryTransitionClient {
         if (!mc.options.keyUse.isDown()) latch=false;
         var p=mc.player;
         if (p==null || mc.level==null || !p.isAlive() || CameraViewfinderClient.isPanoramaCapturing()
-                || CameraViewfinderClient.isActive() || (mc.screen!=null && !(mc.screen instanceof ReceivingLevelScreen))
-                || InputConstants.isKeyDown(mc.getWindow().getWindow(),256)) {
+                || CameraViewfinderClient.isActive() || (mc.gui.screen()!=null && !(mc.gui.screen() instanceof LevelLoadingScreen))
+                || InputConstants.isKeyDown(InputConstants.KEY_ESCAPE)) {
             current=null;
             return;
         }
         var a=current;
         if (a==null) {
-            if (!busy() && !HeldGearClient.active() && cooldown==0 && mc.screen==null && !p.isSpectator() && !p.isShiftKeyDown() && !p.isUsingItem())
+            if (!busy() && !HeldGearClient.active() && cooldown==0 && mc.gui.screen()==null && !p.isSpectator() && !p.isShiftKeyDown() && !p.isUsingItem())
                 checkWalk(mc);
             return;
         }
@@ -239,7 +239,7 @@ public final class PhotoEntryTransitionClient {
             }
             case WAIT_READY -> {
                 Vec3 ahead=p.getEyePosition().add(p.getLookAngle().scale(2));
-                boolean loaded=a.arrived && mc.screen==null && mc.level.hasChunk(p.getBlockX()>>4,p.getBlockZ()>>4)
+                boolean loaded=a.arrived && mc.gui.screen()==null && mc.level.hasChunk(p.getBlockX()>>4,p.getBlockZ()>>4)
                         && mc.level.hasChunk(((int)Math.floor(ahead.x))>>4,((int)Math.floor(ahead.z))>>4);
                 a.stable=loaded ? a.stable+1 : 0;
                 if (reveal(now-a.sent,a.stable)) {
@@ -255,7 +255,7 @@ public final class PhotoEntryTransitionClient {
     private static void checkWalk(Minecraft mc) {
         var p=mc.player;
         var body=p.getBoundingBox().getCenter();
-        Vec3 input=new Vec3(p.input.leftImpulse,0,p.input.forwardImpulse).yRot(-p.getYRot()*(float)Math.PI/180);
+        Vec3 input=new Vec3(p.input.getMoveVector().x,0,p.input.getMoveVector().y).yRot(-p.getYRot()*(float)Math.PI/180);
         if (input.lengthSqr()<.001 && p.getDeltaMovement().horizontalDistanceSqr()<.001) return;
         for (var frame:mc.level.getEntitiesOfClass(PhotoFrameEntity.class,p.getBoundingBox().inflate(.7))) {
             Vec3 v=body.subtract(frame.getBoundingBox().getCenter());
@@ -263,9 +263,9 @@ public final class PhotoEntryTransitionClient {
             double height=frame.getFrameSize().heightBlocks();
             if (frame.isBridgePortal() || frame.getPhotoMetadata()==null
                     || (width<2 && height<2 && !frame.isPortalView())) continue;
-            Vec3 n=Vec3.atLowerCornerOf(frame.getDirection().getNormal());
+            Vec3 n=Vec3.atLowerCornerOf(frame.getDirection().getUnitVec3i());
             double forward=Math.max(-input.dot(n),-p.getDeltaMovement().dot(n));
-            if (!walk(true,p.isShiftKeyDown(),mc.screen!=null,cooldown,v.dot(n),v.x*n.z-v.z*n.x,
+            if (!walk(true,p.isShiftKeyDown(),mc.gui.screen()!=null,cooldown,v.dot(n),v.x*n.z-v.z*n.x,
                     v.y,width,height,-p.getLookAngle().dot(n),forward)) continue;
             cooldown=50;
             beginFromWallFrame(frame,true);
@@ -273,13 +273,13 @@ public final class PhotoEntryTransitionClient {
         }
     }
 
-    public static void render(GuiGraphics g) {
+    public static void render(GuiGraphicsExtractor g) {
         var a=current;
         if (a==null || PassageOptions.mode.equals("OFF") || CameraViewfinderClient.isPanoramaCapturing()) return;
         int w=g.guiWidth(),h=g.guiHeight();
         float t=a.progress(Util.getMillis()),opacity=a.opacity();
-        g.pose().pushPose();
-        g.pose().translate(0,0,500);
+        g.pose().pushMatrix();
+        g.pose().translate(0,0);
         if (a.back) {
             // Successive translucent insets soften the periphery before the centre closes.
             int veil=((int)(255*opacity)<<24)|0x38291F;
@@ -302,20 +302,15 @@ public final class PhotoEntryTransitionClient {
             var tex=ClientPhotoTextureManager.getOrRequest(a.id);
             if (tex==null) g.fill(x,y,right,bottom,((int)(255*opacity)<<24)|0x665241);
             else {
-                g.flush();
+                g.nextStratum();
                 g.enableScissor(x,y,right,bottom);
-                g.pose().translate(cover.x(),cover.y(),0);
-                g.pose().scale(cover.w(),cover.h(),1);
-                RenderSystem.enableBlend();
-                RenderSystem.defaultBlendFunc();
-                RenderSystem.setShaderColor(1,1,1,opacity);
-                g.blit(tex,0,0,1,1,0f,0f,1,1,1,1);
-                RenderSystem.setShaderColor(1,1,1,1);
-                RenderSystem.disableBlend();
+                g.pose().translate(cover.x(),cover.y());
+                g.pose().scale(cover.w(),cover.h());
+                g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, tex,0,0,0f,0f,1,1,1,1,1,1,net.minecraft.util.ARGB.white(opacity));
                 g.disableScissor();
             }
         }
-        g.pose().popPose();
+        g.pose().popMatrix();
         if (a.phase==Phase.APPROACH && t>=1 && opacity>=1) a.phase=Phase.HOLD_AND_TELEPORT;
     }
 }

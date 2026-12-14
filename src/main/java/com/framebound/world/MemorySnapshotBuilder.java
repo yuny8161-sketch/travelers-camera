@@ -225,8 +225,8 @@ public final class MemorySnapshotBuilder {
             float rainLevel,
             float thunderLevel
     ) {
-        MinecraftServer server = player.server;
-        ServerLevel srcLevel = player.serverLevel();
+        MinecraftServer server = player.level().getServer();
+        ServerLevel srcLevel = player.level();
         ServerLevel memoryLevel = server.getLevel(FrameboundMod.MEMORY_WORLD_KEY);
         if (memoryLevel == null) {
             throw new IllegalStateException("Memory world dimension framebound:memory_world is not loaded");
@@ -240,14 +240,14 @@ public final class MemorySnapshotBuilder {
 
         BlockPos playerBlock = player.blockPosition();
         int yOffset;
-        if (srcLevel.getMinBuildHeight() >= memoryLevel.getMinBuildHeight()
-                && srcLevel.getMaxBuildHeight() <= memoryLevel.getMaxBuildHeight()) {
+        if (srcLevel.getMinY() >= memoryLevel.getMinY()
+                && srcLevel.getMaxY() + 1 <= memoryLevel.getMaxY() + 1) {
             yOffset = 0;
         } else {
             yOffset = FrameboundSavedData.SLOT_CENTER_Y - playerBlock.getY();
         }
-        int spawnY = Math.max(memoryLevel.getMinBuildHeight() + 4,
-                Math.min(memoryLevel.getMaxBuildHeight() - 8, playerBlock.getY() + yOffset));
+        int spawnY = Math.max(memoryLevel.getMinY() + 4,
+                Math.min(memoryLevel.getMaxY() + 1 - 8, playerBlock.getY() + yOffset));
 
         int serverViewChunks = server.getPlayerList().getViewDistance();
         int maxViewBlocks = Math.max(serverViewChunks, clientRenderChunks) * 16;
@@ -284,7 +284,7 @@ public final class MemorySnapshotBuilder {
         for (ColumnOffset col : allColumns) {
             int dcx = (centerX + col.dx()) >> 4;
             int dcz = (centerZ + col.dz()) >> 4;
-            long key = ChunkPos.asLong(dcx, dcz);
+            long key = ChunkPos.pack(dcx, dcz);
             byChunk.computeIfAbsent(key, k -> new ArrayList<>()).add(col);
         }
 
@@ -307,7 +307,7 @@ public final class MemorySnapshotBuilder {
         immediateBatches.sort(Comparator.comparingInt(ChunkCopyBatch::chunkDistSq));
         deferredBatches.sort(Comparator.comparingInt(ChunkCopyBatch::chunkDistSq));
 
-        int initMinY = Math.max(memoryLevel.getMinBuildHeight(), srcLevel.getMinBuildHeight() + yOffset);
+        int initMinY = Math.max(memoryLevel.getMinY(), srcLevel.getMinY() + yOffset);
         int[] observedBounds = new int[]{initMinY, spawnY + 24};
         HolderLookup.Provider registries = server.registryAccess();
 
@@ -435,10 +435,10 @@ public final class MemorySnapshotBuilder {
         BlockPos.MutableBlockPos dstPos = new BlockPos.MutableBlockPos();
         List<BlockPos> deferredBlockEntities = new ArrayList<>();
 
-        int minSrcBound = srcLevel.getMinBuildHeight();
-        int maxSrcBound = srcLevel.getMaxBuildHeight() - 1;
-        int minMemBound = memoryLevel.getMinBuildHeight();
-        int maxMemBound = memoryLevel.getMaxBuildHeight() - 1;
+        int minSrcBound = srcLevel.getMinY();
+        int maxSrcBound = srcLevel.getMaxY() + 1 - 1;
+        int minMemBound = memoryLevel.getMinY();
+        int maxMemBound = memoryLevel.getMaxY() + 1 - 1;
         boolean hasCeiling = srcLevel.dimensionType().hasCeiling();
         boolean underCeiling = hasCeiling && playerBlock.getY() < srcLevel.dimensionType().logicalHeight();
 
@@ -447,7 +447,7 @@ public final class MemorySnapshotBuilder {
             int wz = playerBlock.getZ() + col.dz();
             int scx = wx >> 4;
             int scz = wz >> 4;
-            long srcChunkKey = ChunkPos.asLong(scx, scz);
+            long srcChunkKey = ChunkPos.pack(scx, scz);
             ChunkAccess srcChunk = srcChunkCache.computeIfAbsent(srcChunkKey,
                     k -> srcLevel.getChunk(scx, scz));
 
@@ -472,8 +472,8 @@ public final class MemorySnapshotBuilder {
                             ? maxSecIdx
                             : Math.min(srcChunk.getSections().length - 1,
                                     srcChunk.getSectionIndex(Math.min(maxSrcBound, Math.max(maxY, playerBlock.getY() + 32))));
-                    int srcMinSecY = srcChunk.getMinSection();
-                    int dstMinSecY = dstChunk.getMinSection();
+                    int srcMinSecY = srcChunk.getMinSectionY();
+                    int dstMinSecY = dstChunk.getMinSectionY();
                     int dstSecCount = dstChunk.getSections().length;
                     for (int srcSecIdx = minSecIdx; srcSecIdx <= biomeMaxSecIdx; srcSecIdx++) {
                         LevelChunkSection srcSec = srcChunk.getSection(srcSecIdx);
@@ -576,7 +576,7 @@ public final class MemorySnapshotBuilder {
                     int nscx = nwx >> 4;
                     int nscz = nwz >> 4;
                     ChunkAccess nbChunk = srcChunkCache.computeIfAbsent(
-                            ChunkPos.asLong(nscx, nscz), k -> srcLevel.getChunk(nscx, nscz));
+                            ChunkPos.pack(nscx, nscz), k -> srcLevel.getChunk(nscx, nscz));
                     int[] span = findColumnVerticalSpan(nbChunk, nwx & 15, nwz & 15, minSrcBound, maxSrcBound);
                     if (span != null) {
                         minBottom = Math.min(minBottom, span[0]);
@@ -665,7 +665,7 @@ public final class MemorySnapshotBuilder {
                 BlockEntity dstBe = memoryLevel.getBlockEntity(dstPos);
                 if (dstBe != null) {
                     CompoundTag beTag = srcBe.saveWithoutMetadata(registries);
-                    dstBe.loadWithComponents(beTag, registries);
+                    dstBe.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, registries, beTag));
                     dstBe.setChanged();
                 }
             }
@@ -761,7 +761,7 @@ public final class MemorySnapshotBuilder {
             if (isShellHeightSkipBlock(state)) {
                 continue;
             }
-            if (state.blocksMotion()) {
+            if (state.isSolid()) {
                 solidTopY = y;
                 break;
             }

@@ -112,7 +112,7 @@ class ChunkLightingHelperTest {
         assertTrue(slot.lightRepaired);
 
         CompoundTag saved = slot.toTag();
-        assertTrue(saved.getBoolean("lightRepaired"));
+        assertTrue(saved.getBooleanOr("lightRepaired", false));
         assertTrue(FrameboundSavedData.MemorySlotData.fromTag(saved).lightRepaired);
 
         saved.remove("lightRepaired");
@@ -130,10 +130,10 @@ class ChunkLightingHelperTest {
                 .temperature(0.8f)
                 .downfall(0.4f)
                 .specialEffects(new BiomeSpecialEffects.Builder()
-                        .fogColor(0xC0D8FF)
+                        
                         .waterColor(0x3F76E4)
-                        .waterFogColor(0x050533)
-                        .skyColor(0x78A7FF)
+                        
+                        
                         .build())
                 .mobSpawnSettings(MobSpawnSettings.EMPTY)
                 .generationSettings(BiomeGenerationSettings.EMPTY)
@@ -143,7 +143,7 @@ class ChunkLightingHelperTest {
 
         LevelHeightAccessor height = LevelHeightAccessor.create(-64, 384);
         ChunkPos pos = new ChunkPos(0, 0);
-        ProtoChunk chunk = new ProtoChunk(pos, UpgradeData.EMPTY, height, biomeReg, null);
+        ProtoChunk chunk = new ProtoChunk(pos, UpgradeData.EMPTY, height, net.minecraft.world.level.chunk.PalettedContainerFactory.create(new net.minecraft.core.RegistryAccess.ImmutableRegistryAccess(java.util.List.of(biomeReg,net.minecraft.core.registries.BuiltInRegistries.BLOCK))), null);
 
         LevelLightEngine[] engineRef = new LevelLightEngine[1];
         LightChunkGetter getter = new LightChunkGetter() {
@@ -173,10 +173,10 @@ class ChunkLightingHelperTest {
         // Populate stone floor at y = 63 and oak leaf canopy at y = 70..75 on x = 0..7
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
-                chunk.setBlockState(new BlockPos(x, 63, z), Blocks.STONE.defaultBlockState(), false);
+                chunk.setBlockState(new BlockPos(x, 63, z), Blocks.STONE.defaultBlockState(), 0);
                 if (x < 8) {
                     for (int y = 70; y <= 75; y++) {
-                        chunk.setBlockState(new BlockPos(x, y, z), Blocks.OAK_LEAVES.defaultBlockState(), false);
+                        chunk.setBlockState(new BlockPos(x, y, z), Blocks.OAK_LEAVES.defaultBlockState(), 0);
                     }
                 }
             }
@@ -189,7 +189,7 @@ class ChunkLightingHelperTest {
         ));
         chunk.initializeLightSources();
 
-        assertTrue(ChunkLightingHelper.hasDarkOpenSkySample(chunk, lightEngine, height.getMinBuildHeight(), height.getMaxBuildHeight()));
+        assertTrue(ChunkLightingHelper.hasDarkOpenSkySample(chunk, lightEngine, height.getMinY(), height.getMaxY() + 1));
 
         // Mirror ChunkLightingHelper.relightChunk two-stage execution
         lightEngine.setLightEnabled(pos, false);
@@ -214,7 +214,7 @@ class ChunkLightingHelperTest {
 
         // Stage 1: allocate DataLayers in visible/updating maps
         lightEngine.runLightUpdates();
-        assertTrue(ChunkLightingHelper.hasDarkOpenSkySample(chunk, lightEngine, height.getMinBuildHeight(), height.getMaxBuildHeight()));
+        assertTrue(ChunkLightingHelper.hasDarkOpenSkySample(chunk, lightEngine, height.getMinY(), height.getMaxY() + 1));
 
         // Stage 2: propagate sky light into now-allocated sections
         lightEngine.propagateLightSources(pos);
@@ -227,7 +227,7 @@ class ChunkLightingHelperTest {
         assertTrue(sky.getLightValue(new BlockPos(4, 64, 4)) >= 8,
                 "Sky light beneath canopy should be >= 8, was " + sky.getLightValue(new BlockPos(4, 64, 4)));
         assertEquals(15, sky.getLightValue(new BlockPos(12, 64, 12)));
-        assertFalse(ChunkLightingHelper.hasDarkOpenSkySample(chunk, lightEngine, height.getMinBuildHeight(), height.getMaxBuildHeight()));
+        assertFalse(ChunkLightingHelper.hasDarkOpenSkySample(chunk, lightEngine, height.getMinY(), height.getMaxY() + 1));
     }
 
     @Test
@@ -278,10 +278,10 @@ class ChunkLightingHelperTest {
                 .temperature(0.8f)
                 .downfall(0.4f)
                 .specialEffects(new BiomeSpecialEffects.Builder()
-                        .fogColor(0xC0D8FF)
+                        
                         .waterColor(0x3F76E4)
-                        .waterFogColor(0x050533)
-                        .skyColor(0x78A7FF)
+                        
+                        
                         .build())
                 .mobSpawnSettings(MobSpawnSettings.EMPTY)
                 .generationSettings(BiomeGenerationSettings.EMPTY)
@@ -291,12 +291,12 @@ class ChunkLightingHelperTest {
 
         LevelHeightAccessor height = LevelHeightAccessor.create(-64, 384);
         ChunkPos pos = new ChunkPos(2, -1);
-        ProtoChunk chunk = new ProtoChunk(pos, UpgradeData.EMPTY, height, biomeReg, null);
+        ProtoChunk chunk = new ProtoChunk(pos, UpgradeData.EMPTY, height, net.minecraft.world.level.chunk.PalettedContainerFactory.create(new net.minecraft.core.RegistryAccess.ImmutableRegistryAccess(java.util.List.of(biomeReg,net.minecraft.core.registries.BuiltInRegistries.BLOCK))), null);
 
         LightChunkGetter getter = new LightChunkGetter() {
             @Override
             public LightChunk getChunkForLighting(int cx, int cz) {
-                return (cx == pos.x && cz == pos.z) ? chunk : null;
+                return (cx == pos.x() && cz == pos.z()) ? chunk : null;
             }
 
             @Override
@@ -311,7 +311,7 @@ class ChunkLightingHelperTest {
 
         LevelLightEngine clientLight = new LevelLightEngine(getter, true, true);
         SectionPos sp = SectionPos.of(pos, 4); // y = 64..79
-        BlockPos samplePos = new BlockPos((pos.x << 4) + 8, 68, (pos.z << 4) + 8);
+        BlockPos samplePos = new BlockPos((pos.x() << 4) + 8, 68, (pos.z() << 4) + 8);
         var sky = clientLight.getLayerListener(LightLayer.SKY);
         var block = clientLight.getLayerListener(LightLayer.BLOCK);
 

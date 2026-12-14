@@ -36,10 +36,8 @@ public abstract class BlockItemMixin {
                 .orElse(false);
         if (locked) {
             if (context.getPlayer() instanceof ServerPlayer sp) {
-                sp.displayClientMessage(
-                        Component.translatable("message.framebound.memory_locked").withStyle(ChatFormatting.YELLOW),
-                        true
-                );
+                sp.sendOverlayMessage(
+                        Component.translatable("message.framebound.memory_locked").withStyle(ChatFormatting.YELLOW));
                 sp.inventoryMenu.sendAllDataToRemote();
             }
             cir.setReturnValue(InteractionResult.FAIL);

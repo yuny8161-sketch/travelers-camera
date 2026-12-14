@@ -15,7 +15,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
@@ -27,7 +27,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -94,8 +94,8 @@ public final class CameraViewfinderClient {
 
     public static double getPanoramaVerticalFov() {
         Minecraft mc = Minecraft.getInstance();
-        int w = mc.getMainRenderTarget().width;
-        int h = mc.getMainRenderTarget().height;
+        int w = mc.gameRenderer.mainRenderTarget().width;
+        int h = mc.gameRenderer.mainRenderTarget().height;
         if (w <= 0 || h <= 0 || w >= h) {
             return 90.0;
         }
@@ -130,7 +130,7 @@ public final class CameraViewfinderClient {
         if (disabledRenderHand) {
             Minecraft mc = Minecraft.getInstance();
             if (mc != null && mc.gameRenderer != null) {
-                mc.gameRenderer.setRenderHand(true);
+
             }
             disabledRenderHand = false;
         }
@@ -148,14 +148,14 @@ public final class CameraViewfinderClient {
 
     public static void onCameraRightClick(InteractionHand hand) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.screen != null || panoCapturing || MemoryAtmosphereClient.isInMemoryWorld(mc.level)) {
+        if (mc.player == null || mc.gui.screen() != null || panoCapturing || MemoryAtmosphereClient.isInMemoryWorld(mc.level)) {
             deactivate();
             return;
         }
         if (!active) {
             shot = null;
             PhotoAfterglow.clear();
-            focusStart = net.minecraft.Util.getMillis();
+            focusStart = net.minecraft.util.Util.getMillis();
             active = true;
             activeHand = hand;
             zoom = 1.0f;
@@ -177,7 +177,7 @@ public final class CameraViewfinderClient {
         if (!active) {
             return;
         }
-        focusStart = net.minecraft.Util.getMillis();
+        focusStart = net.minecraft.util.Util.getMillis();
         zoom = Math.max(1.0f, Math.min(4.0f, zoom + (float) scrollDelta * 0.25f));
     }
 
@@ -186,7 +186,7 @@ public final class CameraViewfinderClient {
             return;
         }
         Player player = mc.player;
-        if (player == null || !player.isAlive() || mc.level == null || mc.screen != null || player.isShiftKeyDown() || MemoryAtmosphereClient.isInMemoryWorld(mc.level)) {
+        if (player == null || !player.isAlive() || mc.level == null || mc.gui.screen() != null || player.isShiftKeyDown() || MemoryAtmosphereClient.isInMemoryWorld(mc.level)) {
             deactivate();
             return;
         }
@@ -195,7 +195,7 @@ public final class CameraViewfinderClient {
             deactivate();
             return;
         }
-        if (GLFW.glfwGetKey(mc.getWindow().getWindow(), GLFW.GLFW_KEY_ESCAPE) == GLFW.GLFW_PRESS) {
+        if (com.mojang.blaze3d.platform.InputConstants.isKeyDown(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE)) {
             deactivate();
             return;
         }
@@ -218,17 +218,17 @@ public final class CameraViewfinderClient {
         int count = 0;
         Mob bestFocus = null;
         double bestDot = Math.cos(Math.toRadians(9.0));
-        var camera = mc.gameRenderer.getMainCamera();
+        var camera = mc.gameRenderer.mainCamera();
         boolean selfie = SelfieClient.active();
-        Vec3 eye = selfie ? camera.getPosition() : player.getEyePosition();
+        Vec3 eye = selfie ? camera.position() : player.getEyePosition();
         Vec3 look = selfie ? SelfieClient.pose().look() : player.getLookAngle().normalize();
 
         for (Mob mob : mobs) {
             double signed = MemorySnapshotBuilder.signedDistanceInside(
                     mob.getX() - player.getX(),
                     mob.getZ() - player.getZ(),
-                    selfie ? camera.getYRot() : player.getYRot(),
-                    selfie ? camera.getXRot() : player.getXRot(),
+                    selfie ? camera.yRot() : player.getYRot(),
+                    selfie ? camera.xRot() : player.getXRot(),
                     settings.forwardRange(),
                     settings.coreRadius(),
                     settings.effectiveHorizontalAngle()
@@ -273,7 +273,9 @@ public final class CameraViewfinderClient {
         }
     }
 
+    private static boolean pendingRead;
     public static void onWorldRenderEnd() {
+        if (pendingRead) return;
         if (panoCapturing) {
             stepPanoramaCapture();
             return;
@@ -295,48 +297,61 @@ public final class CameraViewfinderClient {
         CameraSettings settings = stack.is(ModItems.CAMERA) ? CameraItem.getSettings(stack) : CameraSettings.DEFAULT;
         PhotoFilter filter = settings.filter() != null ? settings.filter() : PhotoFilter.NONE;
 
-        try (NativeImage full = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
-            boolean hd = ClientPlayNetworking.canSend(ModPayloads.PhotoPart.TYPE);
-            int units = PhotoTransfer.frameUnits(full.getWidth(), full.getHeight());
-            if (!hd) units = Math.min(units, 40);
-            byte[] pngBytes = encodeCroppedPng(full, units * 16, units * 9, filter);
-            if (!hd && pngBytes.length > 480_000)
-                pngBytes = encodeCroppedPng(full, 480, 270, filter);
-            var camera = mc.gameRenderer.getMainCamera();
-            boolean selfie = SelfieClient.active();
-            float yaw = selfie ? camera.getYRot() : player.getYRot();
-            float pitch = selfie ? camera.getXRot() : player.getXRot();
-            Vec3 origin = selfie ? camera.getPosition() : player.getEyePosition();
-            float baseFov = mc.options.fov().get().floatValue();
-            float effectiveFov = Math.max(18.0f, Math.min(115.0f, baseFov / getZoom()));
-            int renderDistChunks = mc.options.getEffectiveRenderDistance();
-            UUID photoId = UUID.randomUUID();
-            ClientPhotoTextureManager.putLocal(photoId, pngBytes);
-            int total = pngBytes.length;
-            byte[] tail = hd ? PhotoTransfer.split(pngBytes, (offset, part) -> ClientPlayNetworking.send(
-                    new ModPayloads.PhotoPart(photoId, offset, total, part))) : pngBytes;
-            ClientPlayNetworking.send(new ModPayloads.CapturePhotoPayload(
-                    photoId,
-                    mode,
-                    yaw, pitch, getZoom(),
-                    effectiveFov,
-                    renderDistChunks,
-                    settings,
-                    tail,
-                    mode == PhotoKind.LIVING ? focusedEntityId : -1
-            ));
-            player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.9f, 1.5f);
-            player.playSound(SoundEvents.SPYGLASS_STOP_USING, 0.7f, 1.15f);
+        var target=mc.gameRenderer.mainRenderTarget();
+        boolean hd = ClientPlayNetworking.canSend(ModPayloads.PhotoPart.TYPE);
+        int units = PhotoTransfer.frameUnits(target.width, target.height);
+        if (!hd) units = Math.min(units, 40);
+        var exposure=PortraitClient.shutter(units*16,units*9);
+        var camera = mc.gameRenderer.mainCamera();
+        boolean selfie = SelfieClient.active();
+        float yaw = selfie ? camera.yRot() : player.getYRot();
+        float pitch = selfie ? camera.xRot() : player.getXRot();
+        Vec3 origin = selfie ? camera.position() : player.getEyePosition();
+        float baseFov = mc.options.fov().get().floatValue();
+        float effectiveFov = Math.max(18.0f, Math.min(115.0f, baseFov / getZoom()));
+        int renderDistChunks = mc.options.getEffectiveRenderDistance();
+        int subject = focusedEntityId;
+        String subjectName = focusedName;
+        float shutterZoom=getZoom();
+        pendingRead = true;
+        Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), full -> mc.execute(() -> {
+            pendingRead = false;
+            try (full) {
+                if (mc.player != player || !active) return;
+                int unitsFinal=PhotoTransfer.frameUnits(full.getWidth(),full.getHeight());
+                if (!hd) unitsFinal=Math.min(unitsFinal,40);
+                byte[] pngBytes = encodeCroppedPng(full, unitsFinal * 16, unitsFinal * 9, filter, exposure);
+                if (!hd && pngBytes.length > 480_000)
+                    pngBytes = encodeCroppedPng(full, 480, 270, filter, exposure);
 
-            // Queue 5-face stereo panorama capture right behind shutter flash
-            beginPanoramaCapture(photoId, yaw, origin);
-            shot = new PhotoShotHud(photoId, mode, focusedEntityId,
-                    mode == PhotoKind.LIVING && focusedEntityId >= 0 ? focusedName : "");
-        } catch (Exception e) {
-            LOGGER.error("Failed to capture photo from render target", e);
-        } finally {
-            deactivate();
-        }
+                UUID photoId = UUID.randomUUID();
+                ClientPhotoTextureManager.putLocal(photoId, pngBytes);
+                int total = pngBytes.length;
+                byte[] tail = hd ? PhotoTransfer.split(pngBytes, (offset, part) -> ClientPlayNetworking.send(
+                        new ModPayloads.PhotoPart(photoId, offset, total, part))) : pngBytes;
+                ClientPlayNetworking.send(new ModPayloads.CapturePhotoPayload(
+                        photoId,
+                        mode,
+                        yaw, pitch, shutterZoom,
+                        effectiveFov,
+                        renderDistChunks,
+                        settings,
+                        tail,
+                        mode == PhotoKind.LIVING ? subject : -1
+                ));
+                player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.9f, 1.5f);
+                player.playSound(SoundEvents.SPYGLASS_STOP_USING, 0.7f, 1.15f);
+
+                // Queue 5-face stereo panorama capture right behind shutter flash
+                beginPanoramaCapture(photoId, yaw, origin);
+                shot = new PhotoShotHud(photoId, mode, subject,
+                        mode == PhotoKind.LIVING && subject >= 0 ? subjectName : "");
+            } catch (Exception e) {
+                LOGGER.error("Failed to capture photo from render target", e);
+            } finally {
+                deactivate();
+            }
+        }));
     }
 
     public static void startPanoramaRecapture(UUID photoId, float baseYaw, Vec3 eyePos) {
@@ -350,7 +365,7 @@ public final class CameraViewfinderClient {
         cancelPanoramaCapture();
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.gameRenderer != null) {
-            mc.gameRenderer.setRenderHand(false);
+
             disabledRenderHand = true;
         }
         panoCapturing = true;
@@ -373,20 +388,27 @@ public final class CameraViewfinderClient {
             panoSettleFrames++;
             return;
         }
-        try (NativeImage full = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
-            PANO_FACE_IMAGES[panoFaceIndex] = downsampleSquareFace(full, 256);
-        } catch (Exception e) {
-            LOGGER.warn("Failed to capture panorama face {}", panoFaceIndex, e);
-            cancelPanoramaCapture();
-            return;
-        }
+        UUID expectedPhoto=panoPhotoId;
+        int expectedFace=panoFaceIndex;
+        pendingRead = true;
+        Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), full -> mc.execute(() -> {
+            pendingRead = false;
+            try (full) {
+                if (!panoCapturing || mc.level == null || !expectedPhoto.equals(panoPhotoId) || expectedFace!=panoFaceIndex) return;
+                PANO_FACE_IMAGES[panoFaceIndex] = downsampleSquareFace(full, 256);
+            } catch (Exception e) {
+                LOGGER.warn("Failed to capture panorama face {}", panoFaceIndex, e);
+                cancelPanoramaCapture();
+                return;
+            }
 
-        panoFaceIndex++;
-        panoSettleFrames = 0;
+            panoFaceIndex++;
+            panoSettleFrames = 0;
 
-        if (panoFaceIndex >= PortalDepthMath.FACE_COUNT) {
-            finishPanoramaCapture(mc);
-        }
+            if (panoFaceIndex >= PortalDepthMath.FACE_COUNT) {
+                finishPanoramaCapture(mc);
+            }
+        }));
     }
 
     private static void finishPanoramaCapture(Minecraft mc) {
@@ -441,7 +463,7 @@ public final class CameraViewfinderClient {
                 int count = 0;
                 for (int sy = sy0; sy < sy1; sy++) {
                     for (int sx = sx0; sx < sx1; sx++) {
-                        int rgba = src.getPixelRGBA(sx, sy);
+                        int rgba = net.minecraft.util.ARGB.toABGR(src.getPixel(sx, sy));
                         sumC0 += (rgba & 0xFF);
                         sumC1 += ((rgba >>> 8) & 0xFF);
                         sumC2 += ((rgba >>> 16) & 0xFF);
@@ -452,7 +474,7 @@ public final class CameraViewfinderClient {
                         | ((int) (sumC2 / count) << 16)
                         | ((int) (sumC1 / count) << 8)
                         | (int) (sumC0 / count);
-                out.setPixelRGBA(x, y, packed);
+                out.setPixel(x,y,net.minecraft.util.ARGB.fromABGR(packed));
             }
         }
         return out;
@@ -471,11 +493,11 @@ public final class CameraViewfinderClient {
                     int sy = Math.min(srcSize - 1, (y * srcSize) / faceSize);
                     for (int x = 0; x < faceSize; x++) {
                         int sx = Math.min(srcSize - 1, (x * srcSize) / faceSize);
-                        atlas.setPixelRGBA(xOffset + x, y, src.getPixelRGBA(sx, sy));
+                        atlas.setPixelABGR(xOffset + x, y, net.minecraft.util.ARGB.toABGR(src.getPixel(sx, sy)));
                     }
                 }
             }
-            return atlas.asByteArray();
+            return encodeImage(atlas);
         }
     }
 
@@ -525,7 +547,7 @@ public final class CameraViewfinderClient {
         return out;
     }
 
-    public static void renderShutterVeil(GuiGraphics graphics) {
+    public static void renderShutterVeil(GuiGraphicsExtractor graphics) {
         if (shot != null && shot.render(graphics)) return;
         Minecraft mc = Minecraft.getInstance();
         int w = mc.getWindow().getGuiScaledWidth();
@@ -541,13 +563,13 @@ public final class CameraViewfinderClient {
             drawCorner(graphics, w - margin - 1, margin, -1, 1, gold);
             drawCorner(graphics, margin, h - margin - 1, 1, -1, gold);
             drawCorner(graphics, w - margin - 1, h - margin - 1, -1, -1, gold);
-            graphics.renderOutline(cx - 26, cy - 26, 52, 52, 0x88DDB362);
+            graphics.outline(cx - 26, cy - 26, 52, 52, 0x88DDB362);
         }
         Component msg = Component.translatable("gui.framebound.capturing_panorama");
-        graphics.drawCenteredString(mc.font, msg, w / 2, h / 2 + 34, 0xFFF3DFBA);
+        graphics.centeredText(mc.font, msg, w / 2, h / 2 + 34, 0xFFF3DFBA);
     }
 
-    private static byte[] encodeCroppedPng(NativeImage src, int targetW, int targetH, PhotoFilter filter) throws IOException {
+    private static byte[] encodeCroppedPng(NativeImage src, int targetW, int targetH, PhotoFilter filter, PortraitClient.Depth exposure) throws IOException {
         int srcW = src.getWidth();
         int srcH = src.getHeight();
         double targetAspect = (double) targetW / targetH;
@@ -579,7 +601,7 @@ public final class CameraViewfinderClient {
                     int count = 0;
                     for (int sy = sy0; sy < sy1; sy++) {
                         for (int sx = sx0; sx < sx1; sx++) {
-                            int rgba = src.getPixelRGBA(sx, sy);
+                            int rgba = net.minecraft.util.ARGB.toABGR(src.getPixel(sx, sy));
                             sumC0 += (rgba & 0xFF);
                             sumC1 += ((rgba >>> 8) & 0xFF);
                             sumC2 += ((rgba >>> 16) & 0xFF);
@@ -594,20 +616,20 @@ public final class CameraViewfinderClient {
                         float normX = ((x + 0.5f) / targetW) * 2.0f - 1.0f;
                         packed = filter.applyToAbgr(packed, normX, normY);
                     }
-                    scaled.setPixelRGBA(x, y, packed);
+                    scaled.setPixel(x,y,net.minecraft.util.ARGB.fromABGR(packed));
                 }
             }
-            PortraitClient.expose(scaled, offsetX, offsetY, cropW, cropH);
-            return scaled.asByteArray();
+            PortraitClient.expose(scaled, exposure);
+            return encodeImage(scaled);
         }
     }
 
-    public static void renderViewfinderOverlay(GuiGraphics graphics) {
+    public static void renderViewfinderOverlay(GuiGraphicsExtractor graphics) {
         Minecraft mc = Minecraft.getInstance();
         int w = mc.getWindow().getGuiScaledWidth();
         int h = mc.getWindow().getGuiScaledHeight();
 
-        PortraitClient.showPreview();
+
         // 16:9 letterbox frame
         int frameW = Math.min(w - 28, (int) ((h - 28) * (16.0 / 9.0)));
         int frameH = (int) (frameW * (9.0 / 16.0));
@@ -654,7 +676,7 @@ public final class CameraViewfinderClient {
         drawCorner(graphics, left, bottom - 1, 1, -1, accent);
         drawCorner(graphics, right - 1, bottom - 1, -1, -1, accent);
 
-        float focus = Math.clamp((net.minecraft.Util.getMillis() - focusStart) / 230f, 0f, 1f);
+        float focus = Math.clamp((net.minecraft.util.Util.getMillis() - focusStart) / 230f, 0f, 1f);
         int radius = 10 + Math.round(9 * (1 - focus) * (1 - focus));
         if (mode != PhotoKind.LIVING || focusedEntityId < 0) {
             for (int dx = -1; dx <= 1; dx += 2) {
@@ -676,81 +698,81 @@ public final class CameraViewfinderClient {
                     String.format(java.util.Locale.ROOT, "%.1f", SelfieClient.pose().distance()),
                     Math.round(SelfieClient.pose().pitch())).getString()
                 : String.format("%.2fx", getZoom());
-        graphics.drawString(font, modeLabel, left + 8, top + 8, accent, true);
+        graphics.text(font, modeLabel, left + 8, top + 8, accent, true);
         int nextLineY = top + 20;
         if (mode.isMemorySlice()) {
             Component rangeLabel = settings.circular()
                     ? Component.translatable("gui.framebound.viewfinder.range_circle", settings.forwardRange())
                     : Component.translatable("gui.framebound.viewfinder.range",
                             settings.forwardRange(), settings.coreRadius(), settings.horizontalAngle());
-            graphics.drawString(font, rangeLabel, left + 8, nextLineY, 0xFFE5DEC9, true);
+            graphics.text(font, rangeLabel, left + 8, nextLineY, 0xFFE5DEC9, true);
             nextLineY += 11;
         }
         if (mode == PhotoKind.LIVING) {
             Component mobLine = sceneMobCount > 0
                     ? Component.translatable("gui.framebound.viewfinder.creatures_count", sceneMobCount)
                     : Component.translatable("gui.framebound.viewfinder.creatures_hint");
-            graphics.drawString(font, mobLine, left + 8, nextLineY, 0xFF7CEFA8, true);
+            graphics.text(font, mobLine, left + 8, nextLineY, 0xFF7CEFA8, true);
             nextLineY += 11;
         }
         if (filter != PhotoFilter.NONE) {
             Component filterLabel = Component.translatable("gui.framebound.viewfinder.filter",
                     Component.translatable(filter.translationKey()));
-            graphics.drawString(font, filterLabel, left + 8, nextLineY, 0xFFF2D492, true);
+            graphics.text(font, filterLabel, left + 8, nextLineY, 0xFFF2D492, true);
         }
         if (mode == PhotoKind.LIVING && focusedEntityId >= 0) {
             int lockColor = focusedRare ? 0xFFFFD65A : 0xFF66EE9A;
-            graphics.renderOutline(cx - 18, cy - 18, 36, 36, lockColor);
+            graphics.outline(cx - 18, cy - 18, 36, 36, lockColor);
             String rareMark = focusedRare ? Component.translatable("gui.framebound.viewfinder.rare_tag").getString() : "";
             Component lockMsg = Component.translatable("gui.framebound.viewfinder.creature_lock", focusedName + rareMark);
             int lw = font.width(lockMsg) + 12;
             int lx = cx - lw / 2;
             int ly = cy + 24;
             graphics.fill(lx, ly, lx + lw, ly + 13, 0xCC111E17);
-            graphics.renderOutline(lx, ly, lw, 13, lockColor);
-            graphics.drawCenteredString(font, lockMsg, cx, ly + 2, lockColor);
+            graphics.outline(lx, ly, lw, 13, lockColor);
+            graphics.centeredText(font, lockMsg, cx, ly + 2, lockColor);
         }
-        graphics.drawString(font, zoomLabel, right - font.width(zoomLabel) - 8, top + 8, 0xFFF5E6C8, true);
+        graphics.text(font, zoomLabel, right - font.width(zoomLabel) - 8, top + 8, 0xFFF5E6C8, true);
 
         Component optics = PortraitClient.label();
         int labelY = bottom - (SelfieClient.active() ? 26 : 13);
         float labelScale = Math.min(1f, (frameW - 12f) / Math.max(1, font.width(optics)));
-        graphics.pose().pushPose();
-        graphics.pose().translate(cx, labelY, 0);
-        graphics.pose().scale(labelScale, labelScale, 1);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(cx, labelY);
+        graphics.pose().scale(labelScale, labelScale);
         int half = font.width(optics) / 2 + 4;
         graphics.fill(-half, -2, half, 10, 0xA012110E);
-        graphics.drawCenteredString(font, optics, 0, 0, 0xFFFFDF9D);
-        graphics.pose().popPose();
+        graphics.centeredText(font, optics, 0, 0, 0xFFFFDF9D);
+        graphics.pose().popMatrix();
         if (SelfieClient.active()) {
             Component keys = Component.translatable("gui.framebound.selfie.keys",
                     SelfieClient.RESET.getTranslatedKeyMessage());
             float fit = Math.min(1f, (frameW - 10f) / Math.max(1, font.width(keys)));
             graphics.fill(left + 2, bottom - 14, right - 2, bottom - 1, 0x9812110E);
-            graphics.pose().pushPose();
-            graphics.pose().translate(cx, bottom - 12, 0);
-            graphics.pose().scale(fit, fit, 1);
-            graphics.drawCenteredString(font, keys, 0, 0, 0xFFF2E4C7);
-            graphics.pose().popPose();
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(cx, bottom - 12);
+            graphics.pose().scale(fit, fit);
+            graphics.centeredText(font, keys, 0, 0, 0xFFF2E4C7);
+            graphics.pose().popMatrix();
         }
         Component hint = Component.translatable(SelfieClient.active()
                 ? "gui.framebound.selfie.hint" : "gui.framebound.viewfinder.hint",
                 SelfieClient.TOGGLE.getTranslatedKeyMessage());
         float hintScale=Math.min(1f,(w-6f)/Math.max(1,font.width(hint)));
-        graphics.pose().pushPose();
-        graphics.pose().translate(w/2,bottom + Math.max(1, (h - bottom - font.lineHeight) / 2),0);
-        graphics.pose().scale(hintScale,hintScale,1);
-        graphics.drawCenteredString(font,hint,0,0,0xFFE6DCCB);
-        graphics.pose().popPose();
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(w/2,bottom + Math.max(1, (h - bottom - font.lineHeight) / 2));
+        graphics.pose().scale(hintScale,hintScale);
+        graphics.centeredText(font,hint,0,0,0xFFE6DCCB);
+        graphics.pose().popMatrix();
     }
 
-    public static void renderShot(GuiGraphics graphics) {
-        if (shot != null && (Minecraft.getInstance().screen != null || !shot.render(graphics))) {
+    public static void renderShot(GuiGraphicsExtractor graphics) {
+        if (shot != null && (Minecraft.getInstance().gui.screen() != null || !shot.render(graphics))) {
             shot = null;
         }
     }
 
-    private static void drawCorner(GuiGraphics g, int x, int y, int dirX, int dirY, int color) {
+    private static void drawCorner(GuiGraphicsExtractor g, int x, int y, int dirX, int dirY, int color) {
         int len = 14;
         int thick = 2;
         if (dirX > 0) {
@@ -763,5 +785,13 @@ public final class CameraViewfinderClient {
         } else {
             g.fill(x, y - len + 1, x + thick, y + 1, color);
         }
+    }
+    private static byte[] encodeImage(NativeImage image) throws java.io.IOException {
+        int w=image.getWidth(), h=image.getHeight();
+        var png=new java.awt.image.BufferedImage(w,h,java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        png.setRGB(0,0,w,h,image.getPixels(),0,w);
+        var output=new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(png,"png",output);
+        return output.toByteArray();
     }
 }

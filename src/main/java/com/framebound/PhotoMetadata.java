@@ -8,7 +8,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.UUID;
 
@@ -18,7 +18,7 @@ public record PhotoMetadata(
         String title,
         String note,
         String biomeId,
-        ResourceLocation sourceDimension,
+        Identifier sourceDimension,
         double x,
         double y,
         double z,
@@ -47,7 +47,7 @@ public record PhotoMetadata(
             String title,
             String note,
             String biomeId,
-            ResourceLocation sourceDimension,
+            Identifier sourceDimension,
             double x,
             double y,
             double z,
@@ -74,7 +74,7 @@ public record PhotoMetadata(
             String title,
             String note,
             String biomeId,
-            ResourceLocation sourceDimension,
+            Identifier sourceDimension,
             double x,
             double y,
             double z,
@@ -102,7 +102,7 @@ public record PhotoMetadata(
             String title,
             String note,
             String biomeId,
-            ResourceLocation sourceDimension,
+            Identifier sourceDimension,
             double x,
             double y,
             double z,
@@ -131,7 +131,7 @@ public record PhotoMetadata(
             String title,
             String note,
             String biomeId,
-            ResourceLocation sourceDimension,
+            Identifier sourceDimension,
             double x,
             double y,
             double z,
@@ -195,7 +195,7 @@ public record PhotoMetadata(
             Codec.STRING.fieldOf("title").forGetter(PhotoMetadata::title),
             Codec.STRING.optionalFieldOf("note", "").forGetter(PhotoMetadata::note),
             Codec.STRING.optionalFieldOf("biome_id", "minecraft:plains").forGetter(PhotoMetadata::biomeId),
-            ResourceLocation.CODEC.fieldOf("source_dimension").forGetter(PhotoMetadata::sourceDimension),
+            Identifier.CODEC.fieldOf("source_dimension").forGetter(PhotoMetadata::sourceDimension),
             Codec.DOUBLE.fieldOf("x").forGetter(PhotoMetadata::x),
             Codec.DOUBLE.fieldOf("y").forGetter(PhotoMetadata::y),
             Codec.DOUBLE.fieldOf("z").forGetter(PhotoMetadata::z),
@@ -230,7 +230,7 @@ public record PhotoMetadata(
             String title = ByteBufCodecs.STRING_UTF8.decode(buf);
             String note = ByteBufCodecs.STRING_UTF8.decode(buf);
             String biomeId = ByteBufCodecs.STRING_UTF8.decode(buf);
-            ResourceLocation sourceDimension = ResourceLocation.STREAM_CODEC.decode(buf);
+            Identifier sourceDimension = Identifier.STREAM_CODEC.decode(buf);
             double x = buf.readDouble();
             double y = buf.readDouble();
             double z = buf.readDouble();
@@ -269,7 +269,7 @@ public record PhotoMetadata(
             ByteBufCodecs.STRING_UTF8.encode(buf, value.title);
             ByteBufCodecs.STRING_UTF8.encode(buf, value.note);
             ByteBufCodecs.STRING_UTF8.encode(buf, value.biomeId);
-            ResourceLocation.STREAM_CODEC.encode(buf, value.sourceDimension);
+            Identifier.STREAM_CODEC.encode(buf, value.sourceDimension);
             buf.writeDouble(value.x);
             buf.writeDouble(value.y);
             buf.writeDouble(value.z);

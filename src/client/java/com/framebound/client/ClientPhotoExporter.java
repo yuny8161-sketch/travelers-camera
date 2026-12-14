@@ -43,13 +43,11 @@ public final class ClientPhotoExporter {
                 Component fileLink = Component.literal(fileName).withStyle(style -> style
                         .withColor(ChatFormatting.GOLD)
                         .withUnderlined(true)
-                        .withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_FILE, target.toAbsolutePath().toString()))
-                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                        .withClickEvent(new ClickEvent.OpenFile(target.toAbsolutePath().toString()))
+                        .withHoverEvent(new HoverEvent.ShowText(
                                 Component.translatable("message.framebound.export_open_hint"))));
-                mc.player.displayClientMessage(
-                        Component.translatable("message.framebound.exported_photo", fileLink),
-                        false
-                );
+                mc.player.sendSystemMessage(
+                        Component.translatable("message.framebound.exported_photo", fileLink));
                 mc.player.playSound(SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, 0.7f, 1.15f);
             }
 

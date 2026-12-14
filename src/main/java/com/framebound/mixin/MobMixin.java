@@ -14,7 +14,7 @@ public abstract class MobMixin {
     private void framebound$preventSunBurnInMemory(CallbackInfoReturnable<Boolean> cir) {
         Mob self = (Mob) (Object) this;
         if (self.level().dimension().equals(FrameboundMod.MEMORY_WORLD_KEY)
-                && self.getTags().contains(CreatureSnapshotHelper.SNAPSHOT_MOB_TAG)) {
+                && self.entityTags().contains(CreatureSnapshotHelper.SNAPSHOT_MOB_TAG)) {
             cir.setReturnValue(false);
         }
     }

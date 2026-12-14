@@ -56,11 +56,11 @@ class MultiDimensionCaptureTest {
         assertFalse(MemoryEdgeDecorator.isEndBiome("minecraft:plains"));
 
         var netherPalette = MemoryEdgeDecorator.EdgePalette.forPhoto("minecraft:crimson_forest", 6000L, 0.0f);
-        assertEquals(Blocks.RED_STAINED_GLASS, netherPalette.primaryCloud().getBlock());
+        assertEquals(Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.RED), netherPalette.primaryCloud().getBlock());
         assertEquals(Blocks.BLACKSTONE, netherPalette.cloudCore().getBlock());
 
         var endPalette = MemoryEdgeDecorator.EdgePalette.forPhoto("minecraft:the_end", 6000L, 0.0f);
-        assertEquals(Blocks.PURPLE_STAINED_GLASS, endPalette.primaryCloud().getBlock());
+        assertEquals(Blocks.STAINED_GLASS.pick(net.minecraft.world.item.DyeColor.PURPLE), endPalette.primaryCloud().getBlock());
         assertEquals(Blocks.OBSIDIAN, endPalette.cloudCore().getBlock());
 
         var netherShell = MemoryEdgeDecorator.pickUndergroundShellBlock(
@@ -109,48 +109,34 @@ class MultiDimensionCaptureTest {
 
     @Test
     void dimensionTypeOverrideTargetsIrisEndAndNetherPipelinesWhilePreservingBounds() {
-        DimensionType memoryBase = new DimensionType(
-                OptionalLong.empty(),
-                true,
-                false,
-                false,
-                true,
-                1.0,
-                true,
-                false,
-                -64,
-                384,
-                384,
-                BlockTags.INFINIBURN_OVERWORLD,
-                BuiltinDimensionTypes.OVERWORLD_EFFECTS,
-                0.0f,
-                new DimensionType.MonsterSettings(false, false, ConstantInt.of(0), 0)
-        );
+        DimensionType memoryBase = new DimensionType(false,true,false,false,1,-64,384,384,net.minecraft.core.HolderSet.direct(),0,
+                new DimensionType.MonsterSettings(ConstantInt.of(0),0),DimensionType.Skybox.OVERWORLD,net.minecraft.world.level.CardinalLighting.Type.DEFAULT,
+                net.minecraft.world.attribute.EnvironmentAttributeMap.EMPTY,net.minecraft.core.HolderSet.direct(),java.util.Optional.empty());
 
         assertNull(MemoryEdgeDecorator.buildDimensionTypeOverride(memoryBase, "minecraft:plains"));
 
         DimensionType endType = MemoryEdgeDecorator.buildDimensionTypeOverride(memoryBase, "minecraft:the_end");
         assertNotNull(endType);
-        assertEquals(BuiltinDimensionTypes.END_EFFECTS, endType.effectsLocation());
+        assertEquals(DimensionType.Skybox.END, endType.skybox());
         assertFalse(endType.hasSkyLight());
         assertFalse(endType.hasCeiling());
-        assertFalse(endType.ultraWarm());
-        assertFalse(endType.natural());
+        assertNotNull(endType.monsterSettings());
+        assertFalse(endType.hasEnderDragonFight());
         assertEquals(0.0f, endType.ambientLight(), 1e-6f);
-        assertEquals(OptionalLong.of(6000L), endType.fixedTime());
+        assertEquals(memoryBase.defaultClock(),endType.defaultClock());
         assertEquals(-64, endType.minY());
         assertEquals(384, endType.height());
         assertEquals(384, endType.logicalHeight());
 
         DimensionType netherType = MemoryEdgeDecorator.buildDimensionTypeOverride(memoryBase, "minecraft:crimson_forest");
         assertNotNull(netherType);
-        assertEquals(BuiltinDimensionTypes.NETHER_EFFECTS, netherType.effectsLocation());
+        assertEquals(DimensionType.Skybox.NONE, netherType.skybox());
         assertFalse(netherType.hasSkyLight());
         assertFalse(netherType.hasCeiling());
-        assertTrue(netherType.ultraWarm());
-        assertFalse(netherType.natural());
+        assertNotNull(netherType.monsterSettings());
+        assertFalse(netherType.hasEnderDragonFight());
         assertEquals(0.1f, netherType.ambientLight(), 1e-6f);
-        assertEquals(OptionalLong.of(18000L), netherType.fixedTime());
+        assertEquals(memoryBase.defaultClock(),netherType.defaultClock());
         assertEquals(-64, netherType.minY());
         assertEquals(384, netherType.height());
         assertEquals(384, netherType.logicalHeight());

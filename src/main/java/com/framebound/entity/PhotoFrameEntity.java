@@ -21,7 +21,7 @@ import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -33,7 +33,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.decoration.HangingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.DiodeBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -75,7 +75,7 @@ public class PhotoFrameEntity extends HangingEntity {
             SynchedEntityData.defineId(PhotoFrameEntity.class, EntityDataSerializers.OPTIONAL_BLOCK_POS);
 
     private UUID targetWallFrameId;
-    private ResourceLocation targetWallDim;
+    private Identifier targetWallDim;
     private boolean bridgeIsRight;
     private int hostMemorySlot = -1;
 
@@ -92,6 +92,7 @@ public class PhotoFrameEntity extends HangingEntity {
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
         builder.define(DATA_PHOTO_STACK, ItemStack.EMPTY);
         builder.define(DATA_SIZE, PhotoFrameSize.WIDE.ordinal());
         builder.define(DATA_PORTAL_VIEW, false);
@@ -120,7 +121,7 @@ public class PhotoFrameEntity extends HangingEntity {
     }
 
     public boolean testPlacement(BlockPos anchor, PhotoFrameSize size) {
-        return fits(anchor, size, frameBox(anchor, direction, size));
+        return fits(anchor, size, frameBox(anchor, getDirection(), size));
     }
 
     public void applyPlacement(BlockPos anchor, PhotoFrameSize size) {
@@ -179,7 +180,7 @@ public class PhotoFrameEntity extends HangingEntity {
         return targetWallFrameId;
     }
 
-    public ResourceLocation getTargetWallDim() {
+    public Identifier getTargetWallDim() {
         return targetWallDim;
     }
 
@@ -194,7 +195,7 @@ public class PhotoFrameEntity extends HangingEntity {
     public void configureAsBridgePortal(
             int hostSlot,
             boolean isRight,
-            ResourceLocation wallDim,
+            Identifier wallDim,
             UUID neighborWallFrameId,
             PhotoMetadata neighborPhoto
     ) {
@@ -214,20 +215,17 @@ public class PhotoFrameEntity extends HangingEntity {
     }
 
     @Override
-    public boolean isInvulnerableTo(DamageSource source) {
-        if (isBridgePortal()) {
-            return true;
-        }
-        return super.isInvulnerableTo(source);
+    public boolean hurtServer(net.minecraft.server.level.ServerLevel server, DamageSource source, float amount) {
+        return !isBridgePortal() && super.hurtServer(server, source, amount);
     }
 
     @Override
     public void tick() {
-        if (!this.level().isClientSide && isBridgePortal()) {
+        if (!this.level().isClientSide() && isBridgePortal()) {
             this.discard();
             return;
         }
-        if (this.level().isClientSide && !isBridgePortal() && getPhotoMetadata() != null
+        if (this.level().isClientSide() && !isBridgePortal() && getPhotoMetadata() != null
                 && this.random.nextInt(26) == 0) {
             Player nearest = this.level().getNearestPlayer(this, 7.0);
             if (nearest != null) {
@@ -236,11 +234,11 @@ public class PhotoFrameEntity extends HangingEntity {
                 double halfH = size.heightBlocks() * 0.52;
                 double side = (this.random.nextDouble() - 0.5) * 2.0 * halfW;
                 double vert = (this.random.nextDouble() - 0.5) * 2.0 * halfH;
-                Direction ccw = this.direction.getCounterClockWise();
+                Direction ccw = getDirection().getCounterClockWise();
                 Vec3 center = this.getBoundingBox().getCenter();
-                double px = center.x + ccw.getStepX() * side + this.direction.getStepX() * 0.08;
+                double px = center.x + ccw.getStepX() * side + getDirection().getStepX() * 0.08;
                 double py = center.y + vert;
-                double pz = center.z + ccw.getStepZ() * side + this.direction.getStepZ() * 0.08;
+                double pz = center.z + ccw.getStepZ() * side + getDirection().getStepZ() * 0.08;
                 this.level().addParticle(ParticleTypes.END_ROD, px, py, pz,
                         (this.random.nextDouble() - 0.5) * 0.004,
                         0.005 + this.random.nextDouble() * 0.004,
@@ -289,8 +287,8 @@ public class PhotoFrameEntity extends HangingEntity {
         int startW = -(w - 1) / 2;
         int startH = -(h - 1) / 2;
 
-        Direction ccw = this.direction.getCounterClockWise();
-        BlockPos wallOrigin = anchor.relative(this.direction.getOpposite());
+        Direction ccw = getDirection().getCounterClockWise();
+        BlockPos wallOrigin = anchor.relative(getDirection().getOpposite());
         BlockPos.MutableBlockPos checkPos = new BlockPos.MutableBlockPos();
 
         for (int dw = 0; dw < w; dw++) {
@@ -298,7 +296,7 @@ public class PhotoFrameEntity extends HangingEntity {
                 checkPos.set(wallOrigin)
                         .move(ccw, startW + dw)
                         .move(Direction.UP, startH + dh);
-                BlockPos front = checkPos.relative(direction);
+                BlockPos front = checkPos.relative(getDirection());
                 BlockState occupant = level().getBlockState(front);
                 // Buttons, levers and signs have a selection outline even without collision.
                 if (!occupant.isAir() && !occupant.getShape(level(), front).isEmpty()) return false;
@@ -315,19 +313,19 @@ public class PhotoFrameEntity extends HangingEntity {
     }
 
     @Override
-    public InteractionResult interact(Player player, InteractionHand hand) {
+    public InteractionResult interact(Player player, InteractionHand hand, net.minecraft.world.phys.Vec3 hit) {
         if (isBridgePortal()) {
-            if (!this.level().isClientSide) {
+            if (!this.level().isClientSide()) {
                 this.discard();
             }
-            return InteractionResult.sidedSuccess(this.level().isClientSide);
+            return InteractionResult.SUCCESS;
         }
         ItemStack currentPhoto = getPhotoStack();
         ItemStack held = player.getItemInHand(hand);
         if (!currentPhoto.isEmpty()) {
             if (player.isShiftKeyDown()) {
                 if (held.is(ModItems.CAMERA)) {
-                    if (!this.level().isClientSide) {
+                    if (!this.level().isClientSide()) {
                         int mode = cyclePortalMode();
                         this.playSound(SoundEvents.AMETHYST_BLOCK_CHIME, 0.7f,
                                 mode == 0 ? 0.9f : (mode == 1 ? 1.25f : 1.45f));
@@ -341,31 +339,31 @@ public class PhotoFrameEntity extends HangingEntity {
                             case 2 -> ChatFormatting.GREEN;
                             default -> ChatFormatting.GRAY;
                         };
-                        player.displayClientMessage(Component.translatable(msgKey).withStyle(color), true);
+                        player.sendOverlayMessage(Component.translatable(msgKey).withStyle(color));
                     }
-                    return InteractionResult.sidedSuccess(this.level().isClientSide);
+                    return InteractionResult.SUCCESS;
                 }
-                if (!this.level().isClientSide) {
+                if (!this.level().isClientSide()) {
                     PhotoMetadata oldPhoto = getPhotoMetadata();
                     ItemStack extracted = currentPhoto.copyWithCount(1);
                     setPhotoStack(ItemStack.EMPTY);
                     setPortalView(false);
                     setTrackPlayers(false);
                     if (!player.getInventory().add(extracted)) {
-                        player.drop(extracted, false);
+                        player.drop(extracted, false, net.minecraft.util.Prediction.SERVER_ONLY);
                     }
                     this.playSound(SoundEvents.ITEM_FRAME_REMOVE_ITEM, 0.8f, 1.0f);
                     GalleryClusterManager.onWallFrameChanged(this.level().getServer(), this, oldPhoto);
                 }
-                return InteractionResult.sidedSuccess(this.level().isClientSide);
+                return InteractionResult.SUCCESS;
             }
 
-            if (level().isClientSide) com.framebound.ClientBridge.get().wall(this);
-            return InteractionResult.sidedSuccess(this.level().isClientSide);
+            if (level().isClientSide()) com.framebound.ClientBridge.get().wall(this);
+            return InteractionResult.SUCCESS;
         }
 
         if (held.is(ModItems.PHOTO) && held.get(ModDataComponents.PHOTO_DATA) != null) {
-            if (!this.level().isClientSide) {
+            if (!this.level().isClientSide()) {
                 setPhotoStack(held.copyWithCount(1));
                 setPortalView(false);
                 setTrackPlayers(false);
@@ -373,64 +371,56 @@ public class PhotoFrameEntity extends HangingEntity {
                     held.shrink(1);
                 }
                 this.playSound(SoundEvents.ITEM_FRAME_ADD_ITEM, 0.9f, 1.0f);
-                player.displayClientMessage(
-                        Component.translatable("message.framebound.frame_photo_placed").withStyle(ChatFormatting.GOLD),
-                        true
-                );
+                player.sendOverlayMessage(
+                        Component.translatable("message.framebound.frame_photo_placed").withStyle(ChatFormatting.GOLD));
                 GalleryClusterManager.onWallFrameChanged(this.level().getServer(), this, null);
             }
-            return InteractionResult.sidedSuccess(this.level().isClientSide);
+            return InteractionResult.SUCCESS;
         }
 
         if (player.isShiftKeyDown()) {
-            if (!this.level().isClientSide) {
+            if (!this.level().isClientSide()) {
                 BlockPos origin = placementOrigin == null ? this.pos : placementOrigin;
                 FramePlacement chosen = FramePlacement.nextFit(getFrameSize(), p ->
-                        testPlacement(p.anchor(origin, direction), p.size()));
+                        testPlacement(p.anchor(origin, getDirection()), p.size()));
                 if (chosen == null) {
-                    player.displayClientMessage(
-                            Component.translatable("message.framebound.frame_only_fit").withStyle(ChatFormatting.YELLOW),
-                            true
-                    );
+                    player.sendOverlayMessage(
+                            Component.translatable("message.framebound.frame_only_fit").withStyle(ChatFormatting.YELLOW));
                 } else {
-                    applyPlacement(chosen.anchor(origin, direction), chosen.size());
+                    applyPlacement(chosen.anchor(origin, getDirection()), chosen.size());
                     this.playSound(SoundEvents.ITEM_FRAME_ROTATE_ITEM, 0.8f, 1.05f);
-                    player.displayClientMessage(
+                    player.sendOverlayMessage(
                             Component.translatable("message.framebound.frame_size_changed",
-                                    Component.translatable(chosen.size().translationKey())).withStyle(ChatFormatting.AQUA),
-                            true
-                    );
+                                    Component.translatable(chosen.size().translationKey())).withStyle(ChatFormatting.AQUA));
                 }
             }
-            return InteractionResult.sidedSuccess(this.level().isClientSide);
+            return InteractionResult.SUCCESS;
         }
 
-        if (hand == InteractionHand.MAIN_HAND && !this.level().isClientSide) {
-            player.displayClientMessage(
-                    Component.translatable("message.framebound.frame_empty_hint").withStyle(ChatFormatting.GRAY),
-                    true
-            );
+        if (hand == InteractionHand.MAIN_HAND && !this.level().isClientSide()) {
+            player.sendOverlayMessage(
+                    Component.translatable("message.framebound.frame_empty_hint").withStyle(ChatFormatting.GRAY));
         }
         return InteractionResult.PASS;
     }
 
     @Override
-    public void dropItem(Entity brokenEntity) {
+    public void dropItem(net.minecraft.server.level.ServerLevel server, Entity brokenEntity) {
         PhotoMetadata oldPhoto = getPhotoMetadata();
         ItemStack photo = getPhotoStack();
-        if (!this.level().isClientSide && !isBridgePortal()) {
+        if (!this.level().isClientSide() && !isBridgePortal()) {
             setPhotoStack(ItemStack.EMPTY);
             setPortalView(false);
             setTrackPlayers(false);
             GalleryClusterManager.onWallFrameRemoved(this.level().getServer(), this, oldPhoto);
         }
-        if (!this.level().getGameRules().getBoolean(GameRules.RULE_DOENTITYDROPS)) {
+        if (!server.getGameRules().get(GameRules.ENTITY_DROPS)) {
             return;
         }
         this.playSound(SoundEvents.ITEM_FRAME_BREAK, 1.0f, 1.0f);
 
         if (!photo.isEmpty()) {
-            this.spawnAtLocation(photo.copyWithCount(1));
+            this.spawnAtLocation(server, photo.copyWithCount(1));
         }
 
         if (brokenEntity instanceof Player player && player.getAbilities().instabuild) {
@@ -439,7 +429,7 @@ public class PhotoFrameEntity extends HangingEntity {
         ItemStack frameDrop = new ItemStack(ModItems.PHOTO_FRAME);
         frameDrop.set(ModDataComponents.FRAME_SIZE, getFrameSize());
         if (getFrameStyle() != FrameStyle.WOOD) frameDrop.set(ModDataComponents.FRAME_STYLE, getFrameStyle());
-        this.spawnAtLocation(frameDrop);
+        this.spawnAtLocation(server, frameDrop);
     }
 
     @Override
@@ -460,9 +450,9 @@ public class PhotoFrameEntity extends HangingEntity {
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag tag) {
+    public void addAdditionalSaveData(net.minecraft.world.level.storage.ValueOutput tag) {
         tag.putLong("placementOrigin", (placementOrigin == null ? this.pos : placementOrigin).asLong());
-        tag.putByte("facing", (byte) this.direction.get2DDataValue());
+        tag.putByte("facing", (byte) getDirection().get2DDataValue());
         tag.putString("frameStyle", getFrameStyle().id());
         tag.putString("frameSize", getFrameSize().getSerializedName());
         tag.putBoolean("portalView", isPortalView());
@@ -471,49 +461,43 @@ public class PhotoFrameEntity extends HangingEntity {
         tag.putBoolean("bridgeIsRight", this.bridgeIsRight);
         tag.putInt("hostMemorySlot", this.hostMemorySlot);
         if (this.targetWallFrameId != null) {
-            tag.putUUID("targetWallFrameId", this.targetWallFrameId);
+            tag.store("targetWallFrameId", net.minecraft.core.UUIDUtil.CODEC, this.targetWallFrameId);
         }
         if (this.targetWallDim != null) {
             tag.putString("targetWallDim", this.targetWallDim.toString());
         }
         ItemStack photo = getPhotoStack();
         if (!photo.isEmpty()) {
-            tag.put("photoItem", photo.save(this.registryAccess()));
+            tag.store("photoItem", ItemStack.CODEC, photo);
         }
         super.addAdditionalSaveData(tag);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag tag) {
-        if (tag.contains("facing")) {
-            this.direction = Direction.from2DDataValue(tag.getByte("facing"));
+    public void readAdditionalSaveData(net.minecraft.world.level.storage.ValueInput tag) {
+        this.setDirection(Direction.from2DDataValue(tag.getByteOr("facing", (byte)0)));
+        setFrameStyle(FrameStyle.byId(tag.getStringOr("frameStyle", "")));
+        if (tag.getString("frameSize").isPresent()) {
+            setFrameSize(PhotoFrameSize.byName(tag.getStringOr("frameSize", "")));
         }
-        setFrameStyle(FrameStyle.byId(tag.getString("frameStyle")));
-        if (tag.contains("frameSize")) {
-            setFrameSize(PhotoFrameSize.byName(tag.getString("frameSize")));
-        }
-        setPortalView(tag.contains("portalView") && tag.getBoolean("portalView"));
-        setTrackPlayers(tag.contains("trackPlayers") && tag.getBoolean("trackPlayers"));
-        this.entityData.set(DATA_BRIDGE_PORTAL, tag.contains("bridgePortal") && tag.getBoolean("bridgePortal"));
-        this.bridgeIsRight = tag.contains("bridgeIsRight") && tag.getBoolean("bridgeIsRight");
-        this.hostMemorySlot = tag.contains("hostMemorySlot") ? tag.getInt("hostMemorySlot") : -1;
-        this.targetWallFrameId = tag.hasUUID("targetWallFrameId") ? tag.getUUID("targetWallFrameId") : null;
-        this.targetWallDim = tag.contains("targetWallDim")
-                ? ResourceLocation.tryParse(tag.getString("targetWallDim")) : null;
-        if (tag.contains("photoItem")) {
-            setPhotoStack(ItemStack.parseOptional(this.registryAccess(), tag.getCompound("photoItem")));
-        } else {
-            setPhotoStack(ItemStack.EMPTY);
-        }
+        setPortalView(tag.getBooleanOr("portalView", false));
+        setTrackPlayers(tag.getBooleanOr("trackPlayers", false));
+        this.entityData.set(DATA_BRIDGE_PORTAL, tag.getBooleanOr("bridgePortal", false));
+        this.bridgeIsRight = tag.getBooleanOr("bridgeIsRight", false);
+        this.hostMemorySlot = tag.getIntOr("hostMemorySlot", -1);
+        this.targetWallFrameId = tag.read("targetWallFrameId", net.minecraft.core.UUIDUtil.CODEC).orElse(null);
+        this.targetWallDim = tag.getString("targetWallDim").isPresent()
+                ? Identifier.tryParse(tag.getStringOr("targetWallDim", "")) : null;
+        setPhotoStack(tag.read("photoItem", ItemStack.CODEC).orElse(ItemStack.EMPTY));
         super.readAdditionalSaveData(tag);
-        placementOrigin = tag.contains("placementOrigin") ? BlockPos.of(tag.getLong("placementOrigin")) : this.pos;
+        placementOrigin = tag.getLong("placementOrigin").isPresent() ? BlockPos.of(tag.getLongOr("placementOrigin", 0L)) : this.pos;
         entityData.set(DATA_ANCHOR, java.util.Optional.of(this.pos));
-        this.setDirection(this.direction);
+        this.setDirection(getDirection());
     }
 
     @Override
     public Packet<ClientGamePacketListener> getAddEntityPacket(ServerEntity entity) {
-        return new ClientboundAddEntityPacket(this, this.direction.get3DDataValue(), this.getPos());
+        return new ClientboundAddEntityPacket(this, getDirection().get3DDataValue(), this.getPos());
     }
 
     @Override

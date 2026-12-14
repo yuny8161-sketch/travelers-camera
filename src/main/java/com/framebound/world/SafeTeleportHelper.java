@@ -75,8 +75,8 @@ public final class SafeTeleportHelper {
         }
 
         // Scan straight downward first for ground or water below mid-air shots
-        int startY = Math.min(origin.getY(), level.getMaxBuildHeight() - 2);
-        int minY = level.getMinBuildHeight() + 2;
+        int startY = Math.min(origin.getY(), level.getMaxY() + 1 - 2);
+        int minY = level.getMinY() + 2;
         for (int scanY = startY; scanY >= minY; scanY--) {
             BlockPos candidate = new BlockPos(origin.getX(), scanY, origin.getZ());
             if (isSafeStandingPos(level, candidate)) {
@@ -113,7 +113,7 @@ public final class SafeTeleportHelper {
     }
 
     public static boolean isAirSafePos(ServerLevel level, BlockPos feet) {
-        if (feet.getY() <= level.getMinBuildHeight() + 1 || feet.getY() >= level.getMaxBuildHeight() + 64) {
+        if (feet.getY() <= level.getMinY() + 1 || feet.getY() >= level.getMaxY() + 1 + 64) {
             return false;
         }
         return isPassableAndSafe(level, feet) && isPassableAndSafe(level, feet.above());
@@ -129,7 +129,7 @@ public final class SafeTeleportHelper {
     }
 
     public static boolean isSafeStandingPos(ServerLevel level, BlockPos feet) {
-        if (feet.getY() <= level.getMinBuildHeight() + 1 || feet.getY() >= level.getMaxBuildHeight() - 2) {
+        if (feet.getY() <= level.getMinY() + 1 || feet.getY() >= level.getMaxY() + 1 - 2) {
             return false;
         }
         BlockPos head = feet.above();

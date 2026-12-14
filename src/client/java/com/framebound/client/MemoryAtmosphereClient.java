@@ -10,9 +10,8 @@ import com.framebound.world.MemoryEdgeDecorator;
 import com.framebound.world.MemorySnapshotBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.DimensionSpecialEffects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
@@ -43,8 +42,6 @@ public final class MemoryAtmosphereClient {
     private static float smoothThunderLevel = 0.0f;
     private static boolean smoothInitialized = false;
 
-    private static final DimensionSpecialEffects NETHER_EFFECTS = new DimensionSpecialEffects.NetherEffects();
-    private static final DimensionSpecialEffects END_EFFECTS = new DimensionSpecialEffects.EndEffects();
 
     private static DimensionType cachedBaseDimensionType = null;
     private static DimensionType cachedEndDimensionType = null;
@@ -106,8 +103,8 @@ public final class MemoryAtmosphereClient {
         }
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != null && shouldFreezeAtmosphere(mc.level) && isActiveNetherAtmosphere()) {
-            Vec3 pos = mc.gameRenderer != null && mc.gameRenderer.getMainCamera() != null
-                    ? mc.gameRenderer.getMainCamera().getPosition()
+            Vec3 pos = mc.gameRenderer != null && mc.gameRenderer.mainCamera() != null
+                    ? mc.gameRenderer.mainCamera().position()
                     : (mc.player != null ? mc.player.position() : null);
             updateTargetBackdrop(mc.level, pos);
             if (smoothBackdropActive) {
@@ -205,7 +202,7 @@ public final class MemoryAtmosphereClient {
     }
 
     public static boolean isInMemoryWorld(Level level) {
-        return level != null && level.dimension().location().equals(FrameboundMod.MEMORY_WORLD_ID);
+        return level != null && level.dimension().identifier().equals(FrameboundMod.MEMORY_WORLD_ID);
     }
 
     public static boolean shouldFreezeAtmosphere(Level level) {
@@ -218,19 +215,6 @@ public final class MemoryAtmosphereClient {
 
     public static boolean isActiveNetherAtmosphere() {
         return atmosphere.active() && MemoryEdgeDecorator.isNetherBiome(atmosphere.biomeId());
-    }
-
-    public static DimensionSpecialEffects getDimensionEffectsOverride(ClientLevel level) {
-        if (!shouldFreezeAtmosphere(level)) {
-            return null;
-        }
-        if (isActiveEndAtmosphere()) {
-            return END_EFFECTS;
-        }
-        if (isActiveNetherAtmosphere()) {
-            return NETHER_EFFECTS;
-        }
-        return null;
     }
 
     public static DimensionType getDimensionTypeOverride(ClientLevel level, DimensionType base) {
@@ -253,14 +237,9 @@ public final class MemoryAtmosphereClient {
     private static float[] computeRawNetherBackdropRgb(ClientLevel level, Vec3 cameraPos) {
         if (level != null && cameraPos != null) {
             Holder<Biome> holder = level.getBiome(BlockPos.containing(cameraPos));
-            String localId = holder.unwrapKey().map(k -> k.location().toString()).orElse("");
+            String localId = holder.unwrapKey().map(k -> k.identifier().toString()).orElse("");
             if (MemoryEdgeDecorator.isNetherBiome(localId)) {
-                int fogColor = holder.value().getFogColor();
-                return new float[]{
-                        ((fogColor >> 16) & 0xFF) / 255.0f,
-                        ((fogColor >> 8) & 0xFF) / 255.0f,
-                        (fogColor & 0xFF) / 255.0f
-                };
+                return MemoryEdgeDecorator.dimensionBackdropRgb(localId);
             }
         }
         float[] fallback = MemoryEdgeDecorator.dimensionBackdropRgb(atmosphere.biomeId());
@@ -546,7 +525,7 @@ public final class MemoryAtmosphereClient {
         return tod >= 22600L || tod < 1200L;
     }
 
-    public static void renderMemoryLockBadge(GuiGraphics graphics) {
+    public static void renderMemoryLockBadge(GuiGraphicsExtractor graphics) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || !shouldFreezeAtmosphere(mc.level) || !atmosphere.locked()) {
             return;
@@ -559,8 +538,8 @@ public final class MemoryAtmosphereClient {
         int x = sw - boxW - 8;
         int y = 8;
         graphics.fill(x, y, x + boxW, y + 14, 0x99251812);
-        graphics.renderOutline(x, y, boxW, 14, 0xFFD9AE62);
-        graphics.drawString(font, label, x + padX, y + 3, 0xFFF5D87A, true);
+        graphics.outline(x, y, boxW, 14, 0xFFD9AE62);
+        graphics.text(font, label, x + padX, y + 3, 0xFFF5D87A, true);
     }
 
     public static float getEdgeProximity(Entity entity) {
@@ -637,7 +616,7 @@ public final class MemoryAtmosphereClient {
         return new float[]{0.93f, 0.87f, 0.74f};
     }
 
-    public static void renderEdgeVignette(GuiGraphics graphics) {
+    public static void renderEdgeVignette(GuiGraphicsExtractor graphics) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || !shouldFreezeAtmosphere(mc.level)) {
             return;
@@ -669,7 +648,7 @@ public final class MemoryAtmosphereClient {
         int lineAlpha = Math.max(0, Math.min(200, (int) (strength * 180)));
         if (lineAlpha > 12) {
             int frameColor = (lineAlpha << 24) | 0xD9B374;
-            graphics.renderOutline(8, 8, sw - 16, sh - 16, frameColor);
+            graphics.outline(8, 8, sw - 16, sh - 16, frameColor);
         }
 
         // Gallery neighbor seam indicator when approaching left/right/up/down bridge edges
@@ -704,12 +683,12 @@ public final class MemoryAtmosphereClient {
             int bgAlpha = Math.max(110, Math.min(210, (int) (strength * 210)));
             int textAlpha = Math.max(160, Math.min(255, (int) (strength * 255)));
             graphics.fill(bx, by, bx + boxW, by + 18, (bgAlpha << 24) | 0x1A140F);
-            graphics.renderOutline(bx, by, boxW, 18, (textAlpha << 24) | 0xE5BE75);
-            graphics.drawCenteredString(font, prompt, sw / 2, by + 5, (textAlpha << 24) | 0xFFF3DB);
+            graphics.outline(bx, by, boxW, 18, (textAlpha << 24) | 0xE5BE75);
+            graphics.centeredText(font, prompt, sw / 2, by + 5, (textAlpha << 24) | 0xFFF3DB);
         }
     }
 
-    public static void renderArrivalBanner(GuiGraphics graphics) {
+    public static void renderArrivalBanner(GuiGraphicsExtractor graphics) {
         if (bannerTicks <= 0 || bannerTitle.isBlank()) {
             return;
         }
@@ -737,7 +716,7 @@ public final class MemoryAtmosphereClient {
 
         int bgAlpha = (int) (alpha * 150);
         graphics.fill(x, y, x + boxW, y + 24, (bgAlpha << 24) | 0x18130E);
-        graphics.renderOutline(x, y, boxW, 24, (a << 24) | 0xD9B374);
-        graphics.drawCenteredString(font, bannerTitle, sw / 2, y + 8, (a << 24) | 0xFFF4DF);
+        graphics.outline(x, y, boxW, 24, (a << 24) | 0xD9B374);
+        graphics.centeredText(font, bannerTitle, sw / 2, y + 8, (a << 24) | 0xFFF4DF);
     }
 }

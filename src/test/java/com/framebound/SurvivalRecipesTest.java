@@ -76,10 +76,7 @@ class SurvivalRecipesTest {
         assertEquals(symbols, key.keySet());
         assertEquals(materials.keySet(), symbols);
         materials.forEach((symbol, material) -> {
-            var ingredient = key.getAsJsonObject(symbol);
-            String field = material.startsWith("#") ? "tag" : "item";
-            assertEquals(Set.of(field), ingredient.keySet());
-            assertEquals("minecraft:" + material.replace("#", ""), ingredient.get(field).getAsString());
+            assertEquals((material.startsWith("#") ? "#" : "")+"minecraft:"+material.replace("#",""),key.get(symbol).getAsString());
         });
         var result = recipe.getAsJsonObject("result");
         assertEquals(Set.of("id","count"), result.keySet());
@@ -108,7 +105,7 @@ class SurvivalRecipesTest {
             var conditions = criterion.getAsJsonObject("conditions");
             switch (criterion.get("trigger").getAsString()) {
                 case "minecraft:recipe_unlocked" -> {
-                    assertEquals(id, conditions.get("recipe").getAsString());
+                    assertEquals(id, conditions.get("recipes").getAsString());
                     unlocked++;
                 }
                 case "minecraft:inventory_changed" -> {

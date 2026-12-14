@@ -7,21 +7,11 @@
     "CAC"
   ],
   "key": {
-    "C": {
-      "item": "minecraft:copper_ingot"
-    },
-    "G": {
-      "item": "minecraft:gold_nugget"
-    },
-    "L": {
-      "item": "minecraft:leather"
-    },
-    "S": {
-      "item": "minecraft:spyglass"
-    },
-    "A": {
-      "item": "minecraft:amethyst_shard"
-    }
+    "C": "minecraft:copper_ingot",
+    "G": "minecraft:gold_nugget",
+    "L": "minecraft:leather",
+    "S": "minecraft:spyglass",
+    "A": "minecraft:amethyst_shard"
   },
   "result": {
     "id": "framebound:camera",

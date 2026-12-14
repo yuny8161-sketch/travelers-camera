@@ -11,7 +11,7 @@ class ScenePropsTest {
         assertEquals(1, RedstoneRecovery.delay(100,100));
     }
     @Test void interactivePropsExcludeDangerousOrUnknownTypes() {
-        for (String id : new String[]{"boat","chest_boat","minecart","chest_minecart",
+        for (String id : new String[]{"boat","chest_boat","oak_boat","cherry_chest_boat","bamboo_raft","bamboo_chest_raft","minecart","chest_minecart",
                 "hopper_minecart","furnace_minecart","armor_stand"})
             assertTrue(SceneProps.interactive("minecraft:" + id));
         for (String id : new String[]{"minecraft:tnt_minecart","minecraft:command_block_minecart",
@@ -27,7 +27,7 @@ class ScenePropsTest {
             raw.putString(key,"removed");
         var look = SceneProps.appearance(raw);
         assertEquals(2, look.size());
-        assertEquals("birch",look.getString("Type"));
+        assertEquals("birch",look.getStringOr("Type", ""));
         assertTrue(raw.contains("Items"));
     }
 

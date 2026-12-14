@@ -16,9 +16,7 @@ public abstract class NaturalSpawnerMixin {
             ServerLevel level,
             LevelChunk chunk,
             NaturalSpawner.SpawnState spawnState,
-            boolean spawnFriendlies,
-            boolean spawnMonsters,
-            boolean forcedDespawnCheck,
+            java.util.List<net.minecraft.world.entity.MobCategory> categories,
             CallbackInfo ci
     ) {
         if (level.dimension().equals(FrameboundMod.MEMORY_WORLD_KEY)) {

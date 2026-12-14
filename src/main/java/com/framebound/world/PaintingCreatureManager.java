@@ -8,7 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -90,10 +90,10 @@ public final class PaintingCreatureManager {
         List<PhotoCreatureStorage.CapturedCreatureEntry> entries = new ArrayList<>();
         SceneProps.capture(player, slot, entries);
         if (!includeMobs) {
-            if (!entries.isEmpty()) PhotoCreatureStorage.saveSlotCreatures(player.server, slot.slotIndex, entries, true);
+            if (!entries.isEmpty()) PhotoCreatureStorage.saveSlotCreatures(player.level().getServer(), slot.slotIndex, entries, true);
             return CaptureSummary.EMPTY;
         }
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         double searchR = Math.max(slot.maxRange, slot.coreRadius) + 6.0;
         AABB searchBox = new AABB(
                 player.getX() - searchR, player.getY() - 64.0, player.getZ() - searchR,
@@ -128,7 +128,7 @@ public final class PaintingCreatureManager {
         }
 
         if (sceneMobs.isEmpty()) {
-            if (!entries.isEmpty()) PhotoCreatureStorage.saveSlotCreatures(player.server, slot.slotIndex, entries, true);
+            if (!entries.isEmpty()) PhotoCreatureStorage.saveSlotCreatures(player.level().getServer(), slot.slotIndex, entries, true);
             return CaptureSummary.EMPTY;
         }
 
@@ -136,8 +136,8 @@ public final class PaintingCreatureManager {
         Mob primaryMob = portraitMob;
         for (Mob mob : sceneMobs) {
             CompoundTag cleanNbt = CreatureSnapshotHelper.sanitizeMobNbt(mob);
-            ResourceLocation key = EntityType.getKey(mob.getType());
-            String entityId = key != null ? key.toString() : cleanNbt.getString("id");
+            Identifier key = EntityType.getKey(mob.getType());
+            String entityId = key != null ? key.toString() : cleanNbt.getStringOr("id", "");
             String name = mob.getDisplayName().getString();
             boolean rare = CreatureSnapshotHelper.isRareVariant(mob);
 
@@ -161,9 +161,9 @@ public final class PaintingCreatureManager {
         boolean hasReleasable = false;
         if (portraitMob != null) {
             CompoundTag cleanPortrait = CreatureSnapshotHelper.sanitizeMobNbt(portraitMob);
-            ResourceLocation key = EntityType.getKey(portraitMob.getType());
-            String entityId = key != null ? key.toString() : cleanPortrait.getString("id");
-            PhotoCreatureStorage.savePortraitCreature(player.server, photoId,
+            Identifier key = EntityType.getKey(portraitMob.getType());
+            String entityId = key != null ? key.toString() : cleanPortrait.getStringOr("id", "");
+            PhotoCreatureStorage.savePortraitCreature(player.level().getServer(), photoId,
                     new PhotoCreatureStorage.PortraitCreatureData(
                             entityId,
                             portraitMob.getDisplayName().getString(),
@@ -173,12 +173,12 @@ public final class PaintingCreatureManager {
             hasReleasable = true;
         }
 
-        PhotoCreatureStorage.saveSlotCreatures(player.server, slot.slotIndex, entries, true);
+        PhotoCreatureStorage.saveSlotCreatures(player.level().getServer(), slot.slotIndex, entries, true);
 
         if (primaryMob == null) {
             primaryMob = sceneMobs.get(0);
         }
-        ResourceLocation primaryKey = EntityType.getKey(primaryMob.getType());
+        Identifier primaryKey = EntityType.getKey(primaryMob.getType());
         return new CaptureSummary(
                 sceneMobs.size(),
                 primaryKey != null ? primaryKey.toString() : "",
@@ -222,10 +222,10 @@ public final class PaintingCreatureManager {
     }
 
     public static void syncForPlayer(ServerPlayer player) {
-        if (player == null || !player.serverLevel().dimension().equals(FrameboundMod.MEMORY_WORLD_KEY)) {
+        if (player == null || !player.level().dimension().equals(FrameboundMod.MEMORY_WORLD_KEY)) {
             return;
         }
-        MinecraftServer server = player.server;
+        MinecraftServer server = player.level().getServer();
         ServerLevel memoryLevel = server.getLevel(FrameboundMod.MEMORY_WORLD_KEY);
         if (memoryLevel == null) {
             return;
@@ -278,7 +278,7 @@ public final class PaintingCreatureManager {
             List<Mob> existing = memoryLevel.getEntitiesOfClass(
                     Mob.class,
                     box,
-                    m -> m.getTags().contains(CreatureSnapshotHelper.SNAPSHOT_MOB_TAG) && m.getTags().contains(ctxTag)
+                    m -> m.entityTags().contains(CreatureSnapshotHelper.SNAPSHOT_MOB_TAG) && m.entityTags().contains(ctxTag)
             );
             for (Mob mob : existing) {
                 applyMemoryMobState(mob, frozen || CreatureSnapshotHelper.mustStayFrozenInMemory(mob), slot.locked);
@@ -300,7 +300,7 @@ public final class PaintingCreatureManager {
 
         int baseCenterX = islandOrNull != null ? islandOrNull.centerX : slot.centerX;
         int baseCenterZ = islandOrNull != null ? islandOrNull.centerZ : slot.centerZ;
-        long centerChunkKey = ChunkPos.asLong(baseCenterX >> 4, baseCenterZ >> 4);
+        long centerChunkKey = ChunkPos.pack(baseCenterX >> 4, baseCenterZ >> 4);
         if (!memoryLevel.areEntitiesLoaded(centerChunkKey)) {
             PENDING_SYNCS.put(ctxKey, new PendingSync(slot.slotIndex, clusterIndex, islandIndex));
             return;
@@ -309,7 +309,7 @@ public final class PaintingCreatureManager {
         List<Mob> existing = memoryLevel.getEntitiesOfClass(
                 Mob.class,
                 box,
-                m -> m.getTags().contains(CreatureSnapshotHelper.SNAPSHOT_MOB_TAG) && m.getTags().contains(ctxTag)
+                m -> m.entityTags().contains(CreatureSnapshotHelper.SNAPSHOT_MOB_TAG) && m.entityTags().contains(ctxTag)
         );
         if (!existing.isEmpty()) {
             savedData.markCreatureContextPopulated(ctxKey);
@@ -374,7 +374,7 @@ public final class PaintingCreatureManager {
         if (SceneProps.MARKER.equals(entry.entityId())) {
             Entity prop = SceneProps.create(memoryLevel, entry.sanitizedNbt());
             if (prop == null) prop = new com.framebound.entity.ScenePropEntity(memoryLevel, entry.sanitizedNbt());
-            prop.moveTo(wx, wy, wz, yaw, entry.pitch());
+            prop.snapTo(wx, wy, wz, yaw, entry.pitch());
             prop.addTag(ctxTag);
             prop.addTag(SceneProps.MARKER);
             memoryLevel.addFreshEntity(prop);
@@ -385,11 +385,11 @@ public final class PaintingCreatureManager {
         if (!spawnTag.contains("id") && !entry.entityId().isBlank()) {
             spawnTag.putString("id", entry.entityId());
         }
-        Entity created = EntityType.loadEntityRecursive(spawnTag, memoryLevel, e -> e);
+        Entity created = EntityType.loadEntityRecursive(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING,memoryLevel.registryAccess(),spawnTag), memoryLevel, net.minecraft.world.entity.EntitySpawnReason.LOAD, e -> e);
         if (!(created instanceof Mob mob)) {
             return;
         }
-        mob.moveTo(wx, wy, wz, yaw, entry.pitch());
+        mob.snapTo(wx, wy, wz, yaw, entry.pitch());
         mob.setYHeadRot(headYaw);
         mob.yBodyRot = yaw;
         mob.clearFire();
@@ -410,7 +410,7 @@ public final class PaintingCreatureManager {
 
     public static void applyMemoryMobState(Mob mob, boolean frozen, boolean locked) {
         mob.setPersistenceRequired();
-        mob.setInvulnerable(locked);
+        mob.setPermanentlyInvulnerable(locked);
         mob.setTarget(null);
         mob.setAggressive(false);
         mob.setNoAi(frozen);
@@ -443,7 +443,7 @@ public final class PaintingCreatureManager {
         FrameboundSavedData savedData = FrameboundSavedData.get(server);
         List<String> tags = collectTagsForSlot(savedData, slot.slotIndex);
         for (Entity entity : memoryLevel.getAllEntities()) {
-            if (entity instanceof Mob mob && mob.getTags().contains(CreatureSnapshotHelper.SNAPSHOT_MOB_TAG)) {
+            if (entity instanceof Mob mob && mob.entityTags().contains(CreatureSnapshotHelper.SNAPSHOT_MOB_TAG)) {
                 if (hasAnyTag(mob, tags)) {
                     applyMemoryMobState(mob, slot.creaturesFrozen || CreatureSnapshotHelper.mustStayFrozenInMemory(mob), slot.locked);
                 }
@@ -462,8 +462,8 @@ public final class PaintingCreatureManager {
         String standaloneCtxKey = PaintingViewpointManager.buildContextKey(slot.slotIndex, -1, -1);
         String standaloneTag = CreatureSnapshotHelper.CTX_TAG_PREFIX + standaloneCtxKey;
         for (Entity entity : List.copyOf(toIterableList(memoryLevel.getAllEntities()))) {
-            if (entity.getTags().contains(SceneProps.MARKER) && entity.getTags().contains(standaloneTag)) entity.discard();
-            if (entity instanceof Mob mob && mob.getTags().contains(standaloneTag)) {
+            if (entity.entityTags().contains(SceneProps.MARKER) && entity.entityTags().contains(standaloneTag)) entity.discard();
+            if (entity instanceof Mob mob && mob.entityTags().contains(standaloneTag)) {
                 MOB_HOMES.remove(mob.getUUID());
                 mob.discard();
             }
@@ -485,10 +485,10 @@ public final class PaintingCreatureManager {
         PENDING_SYNCS.keySet().removeIf(k -> k.startsWith("c" + cluster.clusterIndex + "_") || k.contains(marker));
         String prefix = CreatureSnapshotHelper.CTX_TAG_PREFIX + "c" + cluster.clusterIndex + "_";
         for (Entity entity : toIterableList(memoryLevel.getAllEntities())) {
-            if (entity.getTags().contains(SceneProps.MARKER)
-                    && entity.getTags().stream().anyMatch(t -> t.startsWith(prefix) || t.contains(marker))) entity.discard();
-            if (entity instanceof Mob mob && mob.getTags().contains(CreatureSnapshotHelper.SNAPSHOT_MOB_TAG)) {
-                for (String t : mob.getTags()) {
+            if (entity.entityTags().contains(SceneProps.MARKER)
+                    && entity.entityTags().stream().anyMatch(t -> t.startsWith(prefix) || t.contains(marker))) entity.discard();
+            if (entity instanceof Mob mob && mob.entityTags().contains(CreatureSnapshotHelper.SNAPSHOT_MOB_TAG)) {
+                for (String t : mob.entityTags()) {
                     if (t.startsWith(prefix) || t.contains(marker)) {
                         MOB_HOMES.remove(mob.getUUID());
                         mob.discard();
@@ -535,7 +535,7 @@ public final class PaintingCreatureManager {
             return;
         }
         for (Entity entity : memoryLevel.getAllEntities()) {
-            if (!(entity instanceof Mob mob) || !mob.getTags().contains(CreatureSnapshotHelper.SNAPSHOT_MOB_TAG)) {
+            if (!(entity instanceof Mob mob) || !mob.entityTags().contains(CreatureSnapshotHelper.SNAPSHOT_MOB_TAG)) {
                 continue;
             }
             mob.setTarget(null);
@@ -559,7 +559,7 @@ public final class PaintingCreatureManager {
                     if (mob.getY() < home.homeY() - 24.0 || dx * dx + dz * dz > maxAllowed * maxAllowed) {
                         mob.setDeltaMovement(Vec3.ZERO);
                         mob.fallDistance = 0.0f;
-                        mob.moveTo(home.homeX(), home.homeY(), home.homeZ(), home.homeYaw(), home.homePitch());
+                        mob.snapTo(home.homeX(), home.homeY(), home.homeZ(), home.homeYaw(), home.homePitch());
                         mob.setYHeadRot(home.homeHeadYaw());
                     }
                 }
@@ -569,23 +569,23 @@ public final class PaintingCreatureManager {
 
     // Only explicit releases carry this tag. Natural mobs and the original scene never do.
     public static boolean recallPortraitCreature(ServerPlayer player, PhotoMetadata photo) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         String prefix = PhotoCreatureStorage.releaseKey(player.getUUID(), photo.photoId());
         var nearest = level.getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(64),
                 mob -> mob.isAlive() && mob.distanceToSqr(player) <= 64*64
-                        && mob.getTags().stream().anyMatch(tag -> tag.startsWith(prefix)))
+                        && mob.entityTags().stream().anyMatch(tag -> tag.startsWith(prefix)))
                 .stream().min(Comparator.comparingDouble(mob -> mob.distanceToSqr(player)));
         if (nearest.isEmpty()) {
-            player.displayClientMessage(Component.translatable("message.framebound.recall_missing"), true);
+            player.sendOverlayMessage(Component.translatable("message.framebound.recall_missing"));
             return false;
         }
         Mob mob = nearest.get();
         if (mob.isVehicle() || mob.isPassenger() || mob.isLeashed()
                 || (mob instanceof net.minecraft.world.entity.TamableAnimal pet && pet.isTame() && !pet.isOwnedBy(player))) {
-            player.displayClientMessage(Component.translatable("message.framebound.recall_busy"), true);
+            player.sendOverlayMessage(Component.translatable("message.framebound.recall_busy"));
             return false;
         }
-        String marker = mob.getTags().stream().filter(tag -> tag.startsWith(prefix)).findFirst().orElseThrow();
+        String marker = mob.entityTags().stream().filter(tag -> tag.startsWith(prefix)).findFirst().orElseThrow();
         int slot;
         try {
             slot = Integer.parseInt(marker.substring(prefix.length(), marker.lastIndexOf(':')));
@@ -593,13 +593,13 @@ public final class PaintingCreatureManager {
             return false;
         }
         if (slot >= 0) {
-            var data = FrameboundSavedData.get(player.server);
+            var data = FrameboundSavedData.get(player.level().getServer());
             if (data.getMemorySlot(slot).map(s -> s.locked).orElse(true)) {
-                player.displayClientMessage(Component.translatable("message.framebound.memory_locked"), true);
+                player.sendOverlayMessage(Component.translatable("message.framebound.memory_locked"));
                 return false;
             }
-            if (!PhotoCreatureStorage.removeRelease(player.server,slot,marker)) {
-                player.displayClientMessage(Component.translatable("message.framebound.recall_failed"), true);
+            if (!PhotoCreatureStorage.removeRelease(player.level().getServer(),slot,marker)) {
+                player.sendOverlayMessage(Component.translatable("message.framebound.recall_failed"));
                 return false;
             }
         }
@@ -609,7 +609,7 @@ public final class PaintingCreatureManager {
         mob.discard();
         level.playSound(null,pos.x,pos.y,pos.z,SoundEvents.AMETHYST_BLOCK_CHIME,SoundSource.PLAYERS,.6f,.85f);
         level.sendParticles(ParticleTypes.END_ROD,pos.x,pos.y,pos.z,8,.22,.28,.22,.015);
-        player.displayClientMessage(Component.translatable("message.framebound.recalled",name).withStyle(ChatFormatting.GREEN),true);
+        player.sendOverlayMessage(Component.translatable("message.framebound.recalled",name).withStyle(ChatFormatting.GREEN));
         return true;
     }
 
@@ -623,18 +623,16 @@ public final class PaintingCreatureManager {
             return false;
         }
         Optional<PhotoCreatureStorage.PortraitCreatureData> dataOpt =
-                PhotoCreatureStorage.loadPortraitCreature(player.server, photo.photoId());
+                PhotoCreatureStorage.loadPortraitCreature(player.level().getServer(), photo.photoId());
         if (dataOpt.isEmpty()) {
-            player.displayClientMessage(
-                    Component.translatable("message.framebound.creature_release_missing").withStyle(ChatFormatting.YELLOW),
-                    true
-            );
+            player.sendOverlayMessage(
+                    Component.translatable("message.framebound.creature_release_missing").withStyle(ChatFormatting.YELLOW));
             return false;
         }
 
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         boolean inMemoryWorld = level.dimension().equals(FrameboundMod.MEMORY_WORLD_KEY);
-        FrameboundSavedData savedData = FrameboundSavedData.get(player.server);
+        FrameboundSavedData savedData = FrameboundSavedData.get(player.level().getServer());
         FrameboundSavedData.MemorySlotData targetSlot = null;
         FrameboundSavedData.GalleryIslandNode targetIsland = null;
         int clusterIdx = -1;
@@ -658,10 +656,8 @@ public final class PaintingCreatureManager {
                         .orElse(null);
             }
             if (targetSlot != null && targetSlot.locked) {
-                player.displayClientMessage(
-                        Component.translatable("message.framebound.memory_locked").withStyle(ChatFormatting.YELLOW),
-                        true
-                );
+                player.sendOverlayMessage(
+                        Component.translatable("message.framebound.memory_locked").withStyle(ChatFormatting.YELLOW));
                 return false;
             }
         }
@@ -673,16 +669,14 @@ public final class PaintingCreatureManager {
         if (!spawnTag.contains("id") && !data.entityId().isBlank()) {
             spawnTag.putString("id", data.entityId());
         }
-        Entity created = EntityType.loadEntityRecursive(spawnTag, level, e -> e);
+        Entity created = EntityType.loadEntityRecursive(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING,level.registryAccess(),spawnTag), level, net.minecraft.world.entity.EntitySpawnReason.LOAD, e -> e);
         if (!(created instanceof Mob mob)) {
-            player.displayClientMessage(
-                    Component.translatable("message.framebound.creature_release_missing").withStyle(ChatFormatting.RED),
-                    true
-            );
+            player.sendOverlayMessage(
+                    Component.translatable("message.framebound.creature_release_missing").withStyle(ChatFormatting.RED));
             return false;
         }
 
-        mob.moveTo(spawnPos.x, spawnPos.y, spawnPos.z, yaw, 0.0f);
+        mob.snapTo(spawnPos.x, spawnPos.y, spawnPos.z, yaw, 0.0f);
         mob.setYHeadRot(yaw);
         mob.yBodyRot = yaw;
         mob.clearFire();
@@ -710,7 +704,7 @@ public final class PaintingCreatureManager {
             tags.add(net.minecraft.nbt.StringTag.valueOf(marker));
             liveNbt.put("Tags", tags);
             List<PhotoCreatureStorage.CapturedCreatureEntry> current =
-                    new ArrayList<>(PhotoCreatureStorage.loadSlotCreatures(player.server, targetSlot.slotIndex));
+                    new ArrayList<>(PhotoCreatureStorage.loadSlotCreatures(player.level().getServer(), targetSlot.slotIndex));
             double baseX = targetIsland == null ? targetSlot.centerX + 0.5 : targetIsland.centerX + 0.5;
             double baseY = targetIsland == null ? targetSlot.centerY : targetIsland.centerY;
             double baseZ = targetIsland == null ? targetSlot.centerZ + 0.5 : targetIsland.centerZ + 0.5;
@@ -723,7 +717,7 @@ public final class PaintingCreatureManager {
                     unrot[0], spawnPos.y - baseY, unrot[1],
                     relYaw, relYaw, 0.0f, liveNbt
             ));
-            PhotoCreatureStorage.saveSlotCreatures(player.server, targetSlot.slotIndex, current, false);
+            PhotoCreatureStorage.saveSlotCreatures(player.level().getServer(), targetSlot.slotIndex, current, false);
         } else if (!level.addFreshEntity(mob)) {
             return false;
         }
@@ -741,11 +735,9 @@ public final class PaintingCreatureManager {
                         mob.getId(),
                         data.rare() ? 0xFFE066 : 0x6BF0AA
                 ));
-        player.displayClientMessage(
+        player.sendOverlayMessage(
                 Component.translatable("message.framebound.creature_released", mob.getDisplayName())
-                        .withStyle(ChatFormatting.GREEN),
-                true
-        );
+                        .withStyle(ChatFormatting.GREEN));
         return true;
     }
 
@@ -766,7 +758,7 @@ public final class PaintingCreatureManager {
         int r = Math.max(slot.maxRange, slot.coreRadius) + 24;
         int cx = island != null ? island.centerX : slot.centerX;
         int cz = island != null ? island.centerZ : slot.centerZ;
-        return new AABB(cx - r, level.getMinBuildHeight(), cz - r, cx + r, level.getMaxBuildHeight(), cz + r);
+        return new AABB(cx - r, level.getMinY(), cz - r, cx + r, level.getMaxY() + 1, cz + r);
     }
 
     private static List<String> collectTagsForSlot(FrameboundSavedData savedData, int slotIndex) {
@@ -785,7 +777,7 @@ public final class PaintingCreatureManager {
 
     private static boolean hasAnyTag(Mob mob, List<String> tags) {
         for (String t : tags) {
-            if (mob.getTags().contains(t)) {
+            if (mob.entityTags().contains(t)) {
                 return true;
             }
         }

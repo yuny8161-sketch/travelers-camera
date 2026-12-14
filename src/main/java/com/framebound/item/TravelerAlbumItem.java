@@ -6,7 +6,7 @@ import com.framebound.PhotoMetadata;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -32,25 +32,25 @@ public class TravelerAlbumItem extends Item {
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             ClientBridge.get().openAlbum(hand);
         }
-        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        return InteractionResult.SUCCESS;
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> tooltip, TooltipFlag flag) {
         List<PhotoMetadata> photos = getPhotos(stack);
         long favCount = photos.stream().filter(PhotoMetadata::favorite).count();
         if (favCount > 0) {
-            tooltip.add(Component.translatable("tooltip.framebound.album.count_with_fav", photos.size(), favCount)
+            tooltip.accept(Component.translatable("tooltip.framebound.album.count_with_fav", photos.size(), favCount)
                     .withStyle(ChatFormatting.AQUA));
         } else {
-            tooltip.add(Component.translatable("tooltip.framebound.album.count", photos.size())
+            tooltip.accept(Component.translatable("tooltip.framebound.album.count", photos.size())
                     .withStyle(ChatFormatting.AQUA));
         }
-        tooltip.add(Component.translatable("tooltip.framebound.album.use").withStyle(ChatFormatting.GRAY));
+        tooltip.accept(Component.translatable("tooltip.framebound.album.use").withStyle(ChatFormatting.GRAY));
     }
 }

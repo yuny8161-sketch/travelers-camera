@@ -178,11 +178,9 @@ public final class MemorySnapshotCopyQueue {
 
                 ServerPlayer owner = server.getPlayerList().getPlayer(task.ownerId);
                 if (owner != null) {
-                    owner.displayClientMessage(
+                    owner.sendOverlayMessage(
                             Component.translatable("message.framebound.memory_developed", task.title)
-                                    .withStyle(ChatFormatting.GOLD),
-                            true
-                    );
+                                    .withStyle(ChatFormatting.GOLD));
                 }
             }
         }
@@ -206,11 +204,9 @@ public final class MemorySnapshotCopyQueue {
                 if (task.requesterId != null) {
                     ServerPlayer owner = server.getPlayerList().getPlayer(task.requesterId);
                     if (owner != null) {
-                        owner.displayClientMessage(
+                        owner.sendOverlayMessage(
                                 Component.translatable("message.framebound.memory_reset_done", task.title)
-                                        .withStyle(ChatFormatting.GOLD),
-                                true
-                        );
+                                        .withStyle(ChatFormatting.GOLD));
                     }
                 }
             }
@@ -235,11 +231,9 @@ public final class MemorySnapshotCopyQueue {
                     if (task.ownerId != null) {
                         ServerPlayer owner = server.getPlayerList().getPlayer(task.ownerId);
                         if (owner != null) {
-                            owner.displayClientMessage(
+                            owner.sendOverlayMessage(
                                     Component.translatable("message.framebound.gallery_cluster_ready")
-                                            .withStyle(ChatFormatting.GOLD),
-                                    true
-                            );
+                                            .withStyle(ChatFormatting.GOLD));
                         }
                     }
                 }
@@ -256,7 +250,7 @@ public final class MemorySnapshotCopyQueue {
                         break;
                     }
                     ChunkPos cp = task.chunks.get(task.cursor++);
-                    GalleryClusterManager.clearChunk(server, memoryLevel, cp.x, cp.z);
+                    GalleryClusterManager.clearChunk(server, memoryLevel, cp.x(), cp.z());
                     cleared++;
                 }
                 if (task.cursor >= task.chunks.size()) {

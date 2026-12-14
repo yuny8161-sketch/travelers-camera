@@ -8,38 +8,39 @@ import com.framebound.client.ClientPhotoTextureManager;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import com.framebound.client.render.SceneBuffers;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.resources.ResourceLocation;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.minecraft.resources.Identifier;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.renderer.LevelRenderer;
 
 /** Model units relative to the upper face of the south-facing reading desk. */
-public class AlbumStandBlockEntityRenderer implements BlockEntityRenderer<AlbumStandBlockEntity> {
-    private static final ResourceLocation BOOK =
-            ResourceLocation.fromNamespaceAndPath(FrameboundMod.MOD_ID, "textures/entity/open_album.png");
+public class AlbumStandBlockEntityRenderer implements BlockEntityRenderer<AlbumStandBlockEntity,AlbumStandBlockEntityRenderer.State> {
+    private static final Identifier BOOK =
+            Identifier.fromNamespaceAndPath(FrameboundMod.MOD_ID, "textures/entity/open_album.png");
     private static final float[] X = {-6.125f,-5.125f,-3.125f,-1.125f,-.125f,.125f,1.125f,3.125f,5.125f,6.125f};
     private static final float[] Y = {.86f,1.01f,1.14f,1.02f,.69f,.69f,1.02f,1.14f,1.01f,.86f};
 
     public AlbumStandBlockEntityRenderer(BlockEntityRendererProvider.Context context) {}
 
     // The collision shape uses horizontal slices. Draw the selection lines in model space instead.
-    public static boolean outline(WorldRenderContext context, WorldRenderContext.BlockOutlineContext hit) {
-        var state = hit.blockState();
+    public static boolean outline(LevelRenderContext context, net.minecraft.client.renderer.state.level.BlockOutlineRenderState hit) {
+        var camera=context.levelState().cameraRenderState.pos;
+        var state=net.minecraft.client.Minecraft.getInstance().level.getBlockState(hit.pos());
         if (!(state.getBlock() instanceof AlbumStandBlock)) return true;
         if (CameraViewfinderClient.isPanoramaCapturing() || CameraViewfinderClient.isActive()) return false;
-        var stack = context.matrixStack();
-        var buffers = context.consumers();
+        var stack = context.poseStack();
+        var buffers = new SceneBuffers(context.submitNodeCollector());
         if (stack == null || buffers == null) return true;
-        var lines = buffers.getBuffer(RenderType.lines());
-        var pos = hit.blockPos();
+        var lines = buffers.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.lines());
+        var pos = hit.pos();
         stack.pushPose();
         try {
-            stack.translate(pos.getX() + .5 - hit.cameraX(), pos.getY() - hit.cameraY(),
-                    pos.getZ() + .5 - hit.cameraZ());
-            stack.mulPose(Axis.YP.rotationDegrees(-state.getValue(AlbumStandBlock.FACING).toYRot()));
+            stack.translate(pos.getX() + .5 - camera.x, pos.getY() - camera.y,
+                    pos.getZ() + .5 - camera.z);
+            stack.rotate(Axis.YP.rotationDegrees(-state.getValue(AlbumStandBlock.FACING).toYRot()));
             stack.scale(1/16f, 1/16f, 1/16f);
             outlineBox(stack, lines, -6.5, 0, -6.5, 6.5, 1.5, 6.5);
             outlineBox(stack, lines, -5.75, 1.5, -5.75, 5.75, 2.25, 5.75);
@@ -59,25 +60,45 @@ public class AlbumStandBlockEntityRenderer implements BlockEntityRenderer<AlbumS
 
     private static void outlineBox(PoseStack stack, VertexConsumer lines, double x, double y, double z,
                                    double x2, double y2, double z2) {
-        LevelRenderer.renderLineBox(stack, lines, x, y, z, x2, y2, z2, 0f, 0f, 0f, .4f);
+        for(int axis=0;axis<3;axis++) for(int i=0;i<4;i++) {
+            double[] low={x,y,z}, high={x2,y2,z2};
+            int a=(axis+1)%3,b=(axis+2)%3;
+            if((i&1)!=0) low[a]=high[a];
+            if((i&2)!=0) low[b]=high[b];
+            for(int j=0;j<2;j++){
+                if(j==1)low[axis]=high[axis];
+                lines.addVertex(stack.last(),(float)low[0],(float)low[1],(float)low[2]).setColor(0x66000000)
+                     .setNormal(stack.last(),axis==0?1:0,axis==1?1:0,axis==2?1:0).setLineWidth(2);
+            }
+        }
     }
 
     private static void deskRotation(PoseStack stack) {
         stack.translate(0, AlbumStandBlock.DESK_Y, 0);
-        stack.mulPose(Axis.XP.rotationDegrees(AlbumStandBlock.TILT));
+        stack.rotate(Axis.XP.rotationDegrees(AlbumStandBlock.TILT));
     }
 
-    @Override
-    public void render(AlbumStandBlockEntity stand, float tick, PoseStack stack,
-                       MultiBufferSource buffers, int light, int overlay) {
+    public static final class State extends net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState {
+        AlbumStandBlockEntity stand;
+    }
+    @Override public State createRenderState(){return new State();}
+    @Override public void extractRenderState(AlbumStandBlockEntity stand,State state,float tick,net.minecraft.world.phys.Vec3 eye,net.minecraft.client.renderer.feature.ModelFeatureRenderer.CrumblingOverlay overlay){
+        BlockEntityRenderer.super.extractRenderState(stand,state,tick,eye,overlay);
+        state.stand=stand;
+    }
+    @Override public void submit(State state,PoseStack stack,net.minecraft.client.renderer.SubmitNodeCollector nodes,net.minecraft.client.renderer.state.level.CameraRenderState camera){
+        render(state.stand,0,stack,new SceneBuffers(nodes),state.lightCoords,net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+    }
+    private void render(AlbumStandBlockEntity stand, float tick, PoseStack stack,
+                       SceneBuffers buffers, int light, int overlay) {
         if (!stand.hasAlbum() || CameraViewfinderClient.isPanoramaCapturing()) return;
         var facing=stand.getBlockState().getValue(AlbumStandBlock.FACING);
         stack.pushPose();
         stack.translate(.5,0,.5);
-        stack.mulPose(Axis.YP.rotationDegrees(-facing.toYRot()));
+        stack.rotate(Axis.YP.rotationDegrees(-facing.toYRot()));
         stack.scale(1/16f,1/16f,1/16f);
         deskRotation(stack);
-        var mesh=new Mesh(buffers.getBuffer(RenderType.entityTranslucent(BOOK)),stack.last(),light,overlay);
+        var mesh=new Mesh(buffers.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(BOOK)),stack.last(),light,overlay);
         mesh.box(-6.4f,6.4f,-4.85f,5,0,.3f,72);
         mesh.box(-.125f,.125f,-4.52f,4.52f,.3f,.67f,92);
         for (int i=0;i<9;i++) {
@@ -94,7 +115,7 @@ public class AlbumStandBlockEntityRenderer implements BlockEntityRenderer<AlbumS
         var cover=stand.getCoverPhoto();
         var photo=cover==null ? null : ClientPhotoTextureManager.getOrRequest(cover.photoId());
         if (photo!=null) {
-            var image=new Mesh(buffers.getBuffer(RenderType.entityTranslucent(photo)),stack.last(),light,overlay);
+            var image=new Mesh(buffers.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(photo)),stack.last(),light,overlay);
             // Left-page opening is [8,18]..[40,36] in the 128px atlas.
             for (int i=1;i<=2;i++) {
                 float lift=.002f*16;

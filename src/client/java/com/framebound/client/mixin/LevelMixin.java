@@ -13,27 +13,25 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Level.class)
 public abstract class LevelMixin {
-    @Shadow
-    @Final
-    public boolean isClientSide;
+    @Shadow public abstract boolean isClientSide();
 
     @Inject(method = "getRainLevel", at = @At("HEAD"), cancellable = true)
     private void framebound$freezeRain(float delta, CallbackInfoReturnable<Float> cir) {
-        if (this.isClientSide && MemoryAtmosphereClient.shouldFreezeAtmosphere((Level) (Object) this)) {
+        if (this.isClientSide() && MemoryAtmosphereClient.shouldFreezeAtmosphere((Level) (Object) this)) {
             cir.setReturnValue(MemoryAtmosphereClient.getRainLevel());
         }
     }
 
     @Inject(method = "getThunderLevel", at = @At("HEAD"), cancellable = true)
     private void framebound$freezeThunder(float delta, CallbackInfoReturnable<Float> cir) {
-        if (this.isClientSide && MemoryAtmosphereClient.shouldFreezeAtmosphere((Level) (Object) this)) {
+        if (this.isClientSide() && MemoryAtmosphereClient.shouldFreezeAtmosphere((Level) (Object) this)) {
             cir.setReturnValue(MemoryAtmosphereClient.getThunderLevel());
         }
     }
 
     @Inject(method = "dimensionType", at = @At("RETURN"), cancellable = true)
     private void framebound$overrideMemoryDimensionType(CallbackInfoReturnable<DimensionType> cir) {
-        if (this.isClientSide && (Object) this instanceof ClientLevel clientLevel) {
+        if (this.isClientSide() && (Object) this instanceof ClientLevel clientLevel) {
             DimensionType override = MemoryAtmosphereClient.getDimensionTypeOverride(clientLevel, cir.getReturnValue());
             if (override != null) {
                 cir.setReturnValue(override);

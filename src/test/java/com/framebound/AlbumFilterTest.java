@@ -1,6 +1,6 @@
 package com.framebound;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -16,7 +16,7 @@ class AlbumFilterTest {
                 title,
                 "",
                 "minecraft:plains",
-                ResourceLocation.withDefaultNamespace("overworld"),
+                Identifier.withDefaultNamespace("overworld"),
                 0, 64, 0,
                 0f, 0f,
                 1000L,
@@ -53,21 +53,21 @@ class AlbumFilterTest {
         PhotoMetadata plain = makePhoto("Plain", PhotoKind.MEMORY, false);
         PhotoMetadata livingFox = new PhotoMetadata(
                 UUID.randomUUID(), PhotoKind.LIVING, "Snow Fox", "",
-                "minecraft:snowy_taiga", ResourceLocation.withDefaultNamespace("overworld"),
+                "minecraft:snowy_taiga", Identifier.withDefaultNamespace("overworld"),
                 0, 70, 0, 0f, 0f, 6000L, 0f, 0f, 100L, 1,
                 false, false, WeatherMode.AUTO, PhotoFilter.NONE, true,
                 3, "minecraft:fox", "Fox", true, true, false
         );
         PhotoMetadata livingFox2 = new PhotoMetadata(
                 UUID.randomUUID(), PhotoKind.LIVING, "Another Fox", "",
-                "minecraft:taiga", ResourceLocation.withDefaultNamespace("overworld"),
+                "minecraft:taiga", Identifier.withDefaultNamespace("overworld"),
                 10, 70, 0, 0f, 0f, 6000L, 0f, 0f, 200L, 2,
                 true, false, WeatherMode.AUTO, PhotoFilter.NONE, true,
                 1, "minecraft:fox", "Fox", false, true, false
         );
         PhotoMetadata livingPanda = new PhotoMetadata(
                 UUID.randomUUID(), PhotoKind.LIVING, "Panda", "",
-                "minecraft:bamboo_jungle", ResourceLocation.withDefaultNamespace("overworld"),
+                "minecraft:bamboo_jungle", Identifier.withDefaultNamespace("overworld"),
                 20, 70, 0, 0f, 0f, 6000L, 0f, 0f, 300L, 3,
                 false, false, WeatherMode.AUTO, PhotoFilter.NONE, true,
                 1, "minecraft:panda", "Panda", false, true, false

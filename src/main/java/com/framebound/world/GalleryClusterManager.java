@@ -633,7 +633,7 @@ public final class GalleryClusterManager {
         int clusterBaseZ = FrameboundSavedData.clusterCenterZ(clusterIndex);
         int[][] layout = computeClusterLayout(graph.rects(), graph.edges(), extents, enteredIdx);
         int anchorY = Mth.clamp(srcSlots.get(enteredIdx).centerY,
-                memoryLevel.getMinBuildHeight() + 48, memoryLevel.getMaxBuildHeight() - 64);
+                memoryLevel.getMinY() + 48, memoryLevel.getMaxY() + 1 - 64);
 
         List<FrameboundSavedData.GalleryIslandNode> islands = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
@@ -643,7 +643,7 @@ public final class GalleryClusterManager {
             int cx = layout[i][0];
             int cz = clusterBaseZ + layout[i][1];
             int islandCenterY = computeAlignedIslandY(
-                    slot.centerY, anchorY, memoryLevel.getMinBuildHeight(), memoryLevel.getMaxBuildHeight());
+                    slot.centerY, anchorY, memoryLevel.getMinY(), memoryLevel.getMaxY() + 1);
             int minCx = (cx + ext.negX) >> 4;
             int maxCx = (cx + ext.posX) >> 4;
             int minCz = (cz + ext.negZ) >> 4;
@@ -700,7 +700,7 @@ public final class GalleryClusterManager {
                 int dcx = cx - enteredCenterCx;
                 int dcz = cz - enteredCenterCz;
                 if (dcx * dcx + dcz * dcz <= 9) {
-                    immediateChunkKeys.add(ChunkPos.asLong(cx, cz));
+                    immediateChunkKeys.add(ChunkPos.pack(cx, cz));
                 }
             }
         }
@@ -767,7 +767,7 @@ public final class GalleryClusterManager {
             FrameboundSavedData.MemorySlotData srcSlot = srcSlots.get(i);
             for (int cx = island.minChunkX; cx <= island.maxChunkX; cx++) {
                 for (int cz = island.minChunkZ; cz <= island.maxChunkZ; cz++) {
-                    long key = ChunkPos.asLong(cx, cz);
+                    long key = ChunkPos.pack(cx, cz);
                     if (immediateChunkKeys.contains(key)) {
                         copyIslandChunk(server, memoryLevel, registries, srcSlot, island, cx, cz);
                         copiedNow.add(key);
@@ -813,7 +813,7 @@ public final class GalleryClusterManager {
             for (int cx = (bridge.minX >> 4); cx <= (bridge.maxX >> 4); cx++) {
                 for (int cz = (bridge.minZ >> 4); cz <= (bridge.maxZ >> 4); cz++) {
                     if (isChunkOverlappingAnyBridge(cx, cz, singleBridge, 0)) {
-                        copiedNow.add(ChunkPos.asLong(cx, cz));
+                        copiedNow.add(ChunkPos.pack(cx, cz));
                     }
                 }
             }
@@ -821,7 +821,7 @@ public final class GalleryClusterManager {
 
         FrameboundSavedData.GalleryClusterRecord record = new FrameboundSavedData.GalleryClusterRecord(
                 clusterIndex,
-                frames.get(0).level().dimension().location(),
+                frames.get(0).level().dimension().identifier(),
                 islands,
                 bridges,
                 CURRENT_LAYOUT_VERSION
@@ -920,7 +920,7 @@ public final class GalleryClusterManager {
         int maxCz = (alongZ ? maxP : maxC) >> 4;
         for (int cx = minCx; cx <= maxCx; cx++) {
             for (int cz = minCz; cz <= maxCz; cz++) {
-                keys.add(ChunkPos.asLong(cx, cz));
+                keys.add(ChunkPos.pack(cx, cz));
             }
         }
     }
@@ -1815,14 +1815,9 @@ public final class GalleryClusterManager {
                 case NORTH -> "sign.framebound.dir_north";
                 default -> "sign.framebound.dir_south";
             };
-            SignText text = sign.getFrontText()
-                    .setHasGlowingText(true)
-                    .setColor(DyeColor.WHITE)
-                    .setMessage(0, Component.translatable("sign.framebound.branch_header"))
-                    .setMessage(1, Component.literal(lines[0]))
-                    .setMessage(2, Component.literal(lines[1]))
-                    .setMessage(3, Component.translatable(dirKey));
-            sign.setText(text, true);
+            java.util.List<Component> messages = java.util.List.of(Component.translatable("sign.framebound.branch_header"),Component.literal(lines[0]),Component.literal(lines[1]),Component.translatable(dirKey));
+            SignText text = new SignText(messages,messages,DyeColor.WHITE,true);
+            sign.setText(text, net.minecraft.world.level.block.entity.SignTextSlot.FRONT);
             sign.setWaxed(true);
             sign.setChanged();
             level.sendBlockUpdated(signPos, signState, signState, 3);
@@ -1905,7 +1900,7 @@ public final class GalleryClusterManager {
             boolean scanPositivePrimary,
             boolean alongZ
     ) {
-        int minPreferredY = Math.max(level.getMinBuildHeight() + 16, isl.centerY - 18);
+        int minPreferredY = Math.max(level.getMinY() + 16, isl.centerY - 18);
         LandingAnchor centerWater = null;
         int centerCross = baseCross;
 
@@ -1958,7 +1953,7 @@ public final class GalleryClusterManager {
                 isl.centerX, isl.centerZ, isl.rotation, slot, crossCoord, !scanPositivePrimary, alongZ, 0.5
         );
 
-        int minAllowedY = Math.max(level.getMinBuildHeight() + 16, isl.centerY - 24);
+        int minAllowedY = Math.max(level.getMinY() + 16, isl.centerY - 24);
         LandingAnchor firstDry = null;
         LandingAnchor firstWater = null;
 
@@ -2065,8 +2060,8 @@ public final class GalleryClusterManager {
     }
 
     private static SurfaceHit probeColumnSurface(ServerLevel level, int x, int z, int hintY) {
-        int absMin = level.getMinBuildHeight() + 2;
-        int absMax = level.getMaxBuildHeight() - 4;
+        int absMin = level.getMinY() + 2;
+        int absMax = level.getMaxY() + 1 - 4;
         LevelChunk chunk = level.getChunk(x >> 4, z >> 4);
         int worldTop = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15);
         if (worldTop <= absMin) {
@@ -2215,7 +2210,7 @@ public final class GalleryClusterManager {
         BlockState slabBottom = Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM);
         BlockState air = Blocks.AIR.defaultBlockState();
 
-        int minRampY = Math.max(level.getMinBuildHeight() + 16, gatewayY - 12);
+        int minRampY = Math.max(level.getMinY() + 16, gatewayY - 12);
         int rampY = gatewayY;
         for (int step = 1; step <= maxSteps; step++) {
             int p = gatewayP + dirP * step;
@@ -2448,8 +2443,8 @@ public final class GalleryClusterManager {
         List<int[]> deferredBlockEntities = new ArrayList<>();
         MemoryEdgeDecorator.EdgePalette shellPalette = null;
 
-        int minMemY = memoryLevel.getMinBuildHeight();
-        int maxMemY = memoryLevel.getMaxBuildHeight() - 1;
+        int minMemY = memoryLevel.getMinY();
+        int maxMemY = memoryLevel.getMaxY() + 1 - 1;
         int rimPad = srcSlot.edgeStyle.hasPhysicalRim() ? MemorySnapshotBuilder.RIM_WIDTH + 1 : 2;
         int yDelta = island.centerY - srcSlot.centerY;
 
@@ -2477,7 +2472,7 @@ public final class GalleryClusterManager {
                 int srcZ = srcSlot.centerZ + sDelta[1];
                 int scx = srcX >> 4;
                 int scz = srcZ >> 4;
-                LevelChunk srcChunk = srcChunkCache.computeIfAbsent(ChunkPos.asLong(scx, scz),
+                LevelChunk srcChunk = srcChunkCache.computeIfAbsent(ChunkPos.pack(scx, scz),
                         k -> memoryLevel.getChunk(scx, scz));
                 int sxLocal = srcX & 15;
                 int szLocal = srcZ & 15;
@@ -2597,7 +2592,7 @@ public final class GalleryClusterManager {
                             int nscx = nbSrcX >> 4;
                             int nscz = nbSrcZ >> 4;
                             LevelChunk nbChunk = srcChunkCache.computeIfAbsent(
-                                    ChunkPos.asLong(nscx, nscz), k -> memoryLevel.getChunk(nscx, nscz));
+                                    ChunkPos.pack(nscx, nscz), k -> memoryLevel.getChunk(nscx, nscz));
                             int[] span = MemorySnapshotBuilder.findColumnVerticalSpan(
                                     nbChunk, nbSrcX & 15, nbSrcZ & 15, minMemY, maxMemY);
                             if (span != null) {
@@ -2652,7 +2647,7 @@ public final class GalleryClusterManager {
                 BlockEntity dstBe = memoryLevel.getBlockEntity(dstPos);
                 if (dstBe != null) {
                     CompoundTag beTag = srcBe.saveWithoutMetadata(registries);
-                    dstBe.loadWithComponents(beTag, registries);
+                    dstBe.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, registries, beTag));
                     dstBe.setChanged();
                 }
             }
@@ -2693,7 +2688,7 @@ public final class GalleryClusterManager {
         if (modified) {
             lightEngine.setLightEnabled(chunk.getPos(), false);
             lightEngine.tryScheduleUpdate();
-            chunk.setUnsaved(true);
+            chunk.markUnsaved();
             List<ServerPlayer> watchers = memoryLevel.getChunkSource().chunkMap.getPlayers(chunk.getPos(), false);
             if (!watchers.isEmpty()) {
                 ClientboundLevelChunkWithLightPacket packet = new ClientboundLevelChunkWithLightPacket(chunk, lightEngine, null, null);
@@ -2742,16 +2737,14 @@ public final class GalleryClusterManager {
                         FrameboundSavedData.MemorySlotData standalone = standaloneOpt.get();
                         sp.fallDistance = 0.0f;
                         sp.teleportTo(memoryLevel, standalone.centerX + 0.5, standalone.centerY, standalone.centerZ + 0.5,
-                                Set.of(), standalone.yaw, standalone.pitch);
+                                Set.of(), standalone.yaw, standalone.pitch, true);
                         savedData.setActiveMemorySlot(sp.getUUID(), standalone.slotIndex);
                         net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(
                                 sp,
                                 PhotoTravelService.buildAtmospherePayload(standalone, standalone.title, false, "", "")
                         );
-                        sp.displayClientMessage(
-                                Component.translatable("message.framebound.bridge_neighbor_gone").withStyle(ChatFormatting.YELLOW),
-                                true
-                        );
+                        sp.sendOverlayMessage(
+                                Component.translatable("message.framebound.bridge_neighbor_gone").withStyle(ChatFormatting.YELLOW));
                     } else {
                         PhotoTravelService.returnToOrigin(
                                 sp,
@@ -2850,7 +2843,7 @@ public final class GalleryClusterManager {
                 }
                 for (int cx = island.minChunkX; cx <= island.maxChunkX; cx++) {
                     for (int cz = island.minChunkZ; cz <= island.maxChunkZ; cz++) {
-                        cluster.pendingChunks.put(ChunkPos.asLong(cx, cz), islandIndex);
+                        cluster.pendingChunks.put(ChunkPos.pack(cx, cz), islandIndex);
                     }
                 }
             }

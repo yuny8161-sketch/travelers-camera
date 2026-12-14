@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class LavaFluidMixin {
     @Inject(method = "randomTick", at = @At("HEAD"), cancellable = true)
     private void framebound$preventLavaIgnitionInMemoryWorld(
-            Level level,
+            net.minecraft.server.level.ServerLevel level,
             BlockPos pos,
             FluidState state,
             RandomSource random,

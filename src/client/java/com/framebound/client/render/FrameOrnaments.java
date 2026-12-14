@@ -5,26 +5,26 @@ import com.framebound.client.CameraViewfinderClient;
 import com.framebound.entity.PhotoFrameEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.util.LightCoordsUtil;
+import com.framebound.client.render.SceneBuffers;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /** All ornament dimensions are in bezel widths, so small frames keep their clear opening. */
 final class FrameOrnaments {
-    private static final ResourceLocation WALNUT = block("dark_oak_planks");
-    private static final ResourceLocation BIRCH = block("stripped_birch_log");
-    private static final ResourceLocation STONE = block("polished_blackstone");
-    private static final ResourceLocation QUARTZ = block("quartz_block_side");
+    private static final Identifier WALNUT = block("dark_oak_planks");
+    private static final Identifier BIRCH = block("stripped_birch_log");
+    private static final Identifier STONE = block("polished_blackstone");
+    private static final Identifier QUARTZ = block("quartz_block_side");
     private static final int GOLD = 0xE6AA48, LIGHT = 0xFFDE88, BRONZE = 0x895126;
     private static final int[] SIGNS = {-1, 1};
 
-    private static ResourceLocation block(String name) {
-        return ResourceLocation.withDefaultNamespace("textures/block/" + name + ".png");
+    private static Identifier block(String name) {
+        return Identifier.withDefaultNamespace("textures/block/" + name + ".png");
     }
 
-    static ResourceLocation surface(FrameStyle style, ResourceLocation wood) {
+    static Identifier surface(FrameStyle style, Identifier wood) {
         return switch (style) {
             case WOOD -> wood;
             case VOYAGER -> WALNUT;
@@ -40,9 +40,9 @@ final class FrameOrnaments {
     private final float w, h, b, front, time;
     private final boolean fx;
 
-    FrameOrnaments(MultiBufferSource buffers, PoseStack.Pose pose, int light,
+    FrameOrnaments(SceneBuffers buffers, PoseStack.Pose pose, int light,
                    float w, float h, float b, float front, PhotoFrameEntity frame, float partial) {
-        this.out = buffers.getBuffer(RenderType.entitySolid(FrameboundWorldVfxRenderer.VFX_WHITE));
+        this.out = buffers.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.entitySolid(FrameboundWorldVfxRenderer.VFX_WHITE));
         this.pose = pose;
         this.light = light;
         this.w = w;
@@ -166,8 +166,8 @@ final class FrameOrnaments {
         float r = .53f*b;
         quad(x,y+r*1.45f,x-r,y,x,y-r*1.45f,x+r,y,3,0x613585,light);
         quad(x,y+r*1.25f,x-r*.78f,y,x,y-r*1.15f,x+r*.78f,y,4,
-                pulse(0x8C4FCA,0xE4A5FF,x+y),fx ? LightTexture.FULL_BRIGHT : light);
-        quad(x,y+r,x-r*.5f,y,x,y-r*.45f,x+r*.12f,y,5,0xF4D4FF,fx ? LightTexture.FULL_BRIGHT : light);
+                pulse(0x8C4FCA,0xE4A5FF,x+y),fx ? LightCoordsUtil.FULL_BRIGHT : light);
+        quad(x,y+r,x-r*.5f,y,x,y-r*.45f,x+r*.12f,y,5,0xF4D4FF,fx ? LightCoordsUtil.FULL_BRIGHT : light);
     }
 
     private void runes() {
@@ -191,12 +191,12 @@ final class FrameOrnaments {
     }
 
     private int pulse(int low, int high, float phase) {
-        return net.minecraft.util.FastColor.ARGB32.lerp(.5f+.5f*(float)Math.sin(time*Math.PI/2+phase),
+        return net.minecraft.util.ARGB.linearLerp(.5f+.5f*(float)Math.sin(time*Math.PI/2+phase),
                 low | 0xFF000000, high | 0xFF000000);
     }
 
     private void lit(float x,float y,float width,float height,int layer,int rgb) {
-        box(x,y,width,height,layer,rgb,fx ? LightTexture.FULL_BRIGHT : light);
+        box(x,y,width,height,layer,rgb,fx ? LightCoordsUtil.FULL_BRIGHT : light);
     }
 
     private void rect(float x,float y,float width,float height,int layer,int rgb) {

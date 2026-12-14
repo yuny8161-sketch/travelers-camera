@@ -28,7 +28,7 @@ public abstract class MouseHandlerMixin {
         if (CameraViewfinderClient.isActive()) {
             double delta = yOffset != 0.0 ? yOffset : xOffset;
             if (delta != 0.0) {
-                if (PortraitClient.enabled() && Screen.hasControlDown()) PortraitClient.adjust(delta);
+                if (PortraitClient.enabled() && net.minecraft.client.Minecraft.getInstance().hasControlDown()) PortraitClient.adjust(delta);
                 else if (SelfieClient.active()) SelfieClient.dolly(delta);
                 else CameraViewfinderClient.adjustZoom(delta);
             }

@@ -215,8 +215,8 @@ public final class MemorySnapshotBackup {
         }
 
         CompoundTag chunkTag = new CompoundTag();
-        chunkTag.putInt("cx", chunk.getPos().x);
-        chunkTag.putInt("cz", chunk.getPos().z);
+        chunkTag.putInt("cx", chunk.getPos().x());
+        chunkTag.putInt("cz", chunk.getPos().z());
         chunkTag.put("sections", sectionsTag);
         if (!beTagList.isEmpty()) {
             chunkTag.put("bes", beTagList);
@@ -231,10 +231,8 @@ public final class MemorySnapshotBackup {
     ) {
         if (MemorySnapshotCopyQueue.isSlotPending(slot.slotIndex)) {
             if (requester != null) {
-                requester.displayClientMessage(
-                        Component.translatable("message.framebound.memory_reset_busy").withStyle(ChatFormatting.YELLOW),
-                        true
-                );
+                requester.sendOverlayMessage(
+                        Component.translatable("message.framebound.memory_reset_busy").withStyle(ChatFormatting.YELLOW));
             }
             return false;
         }
@@ -247,10 +245,8 @@ public final class MemorySnapshotBackup {
         Path backupPath = resolveBackupPath(server, slot.slotIndex);
         if (!Files.isRegularFile(backupPath)) {
             if (requester != null) {
-                requester.displayClientMessage(
-                        Component.translatable("message.framebound.memory_reset_unavailable").withStyle(ChatFormatting.RED),
-                        true
-                );
+                requester.sendOverlayMessage(
+                        Component.translatable("message.framebound.memory_reset_unavailable").withStyle(ChatFormatting.RED));
             }
             return false;
         }
@@ -261,10 +257,8 @@ public final class MemorySnapshotBackup {
         } catch (IOException e) {
             LOGGER.error("Failed to read snapshot backup for slot {}", slot.slotIndex, e);
             if (requester != null) {
-                requester.displayClientMessage(
-                        Component.translatable("message.framebound.memory_reset_unavailable").withStyle(ChatFormatting.RED),
-                        true
-                );
+                requester.sendOverlayMessage(
+                        Component.translatable("message.framebound.memory_reset_unavailable").withStyle(ChatFormatting.RED));
             }
             return false;
         }
@@ -285,8 +279,8 @@ public final class MemorySnapshotBackup {
         // Remove dropped items left in the painting
         int pad = MemorySnapshotBuilder.RIM_WIDTH + 16;
         AABB slotBox = new AABB(
-                slot.minX - pad, memoryLevel.getMinBuildHeight(), slot.minZ - pad,
-                slot.maxX + pad, memoryLevel.getMaxBuildHeight(), slot.maxZ + pad
+                slot.minX - pad, memoryLevel.getMinY(), slot.minZ - pad,
+                slot.maxX + pad, memoryLevel.getMaxY() + 1, slot.maxZ + pad
         );
         for (ItemEntity item : memoryLevel.getEntitiesOfClass(ItemEntity.class, slotBox)) {
             item.discard();
@@ -296,34 +290,34 @@ public final class MemorySnapshotBackup {
         int centerChunkZ = slot.centerZ >> 4;
 
         Map<Long, RestoredChunkData> chunkMap = new HashMap<>();
-        ListTag chunksTag = root.getList("chunks", Tag.TAG_COMPOUND);
+        ListTag chunksTag = root.getListOrEmpty("chunks");
         for (int i = 0; i < chunksTag.size(); i++) {
-            CompoundTag cTag = chunksTag.getCompound(i);
-            int cx = cTag.getInt("cx");
-            int cz = cTag.getInt("cz");
-            ListTag secList = cTag.getList("sections", Tag.TAG_COMPOUND);
+            CompoundTag cTag = chunksTag.getCompoundOrEmpty(i);
+            int cx = cTag.getIntOr("cx", 0);
+            int cz = cTag.getIntOr("cz", 0);
+            ListTag secList = cTag.getListOrEmpty("sections");
             List<CompoundTag> secs = new ArrayList<>(secList.size());
             for (int s = 0; s < secList.size(); s++) {
-                secs.add(secList.getCompound(s));
+                secs.add(secList.getCompoundOrEmpty(s));
             }
-            ListTag beList = cTag.getList("bes", Tag.TAG_COMPOUND);
+            ListTag beList = cTag.getListOrEmpty("bes");
             List<CompoundTag> bes = new ArrayList<>(beList.size());
             for (int b = 0; b < beList.size(); b++) {
-                bes.add(beList.getCompound(b));
+                bes.add(beList.getCompoundOrEmpty(b));
             }
             int cdx = cx - centerChunkX;
             int cdz = cz - centerChunkZ;
-            chunkMap.put(ChunkPos.asLong(cx, cz), new RestoredChunkData(cx, cz, cdx * cdx + cdz * cdz, secs, bes));
+            chunkMap.put(ChunkPos.pack(cx, cz), new RestoredChunkData(cx, cz, cdx * cdx + cdz * cdz, secs, bes));
         }
 
-        int minCx = root.contains("minChunkX") ? root.getInt("minChunkX") : ((slot.minX - MemorySnapshotBuilder.RIM_WIDTH - 6) >> 4);
-        int maxCx = root.contains("maxChunkX") ? root.getInt("maxChunkX") : ((slot.maxX + MemorySnapshotBuilder.RIM_WIDTH + 6) >> 4);
-        int minCz = root.contains("minChunkZ") ? root.getInt("minChunkZ") : ((slot.minZ - MemorySnapshotBuilder.RIM_WIDTH - 6) >> 4);
-        int maxCz = root.contains("maxChunkZ") ? root.getInt("maxChunkZ") : ((slot.maxZ + MemorySnapshotBuilder.RIM_WIDTH + 6) >> 4);
+        int minCx = root.contains("minChunkX") ? root.getIntOr("minChunkX", 0) : ((slot.minX - MemorySnapshotBuilder.RIM_WIDTH - 6) >> 4);
+        int maxCx = root.contains("maxChunkX") ? root.getIntOr("maxChunkX", 0) : ((slot.maxX + MemorySnapshotBuilder.RIM_WIDTH + 6) >> 4);
+        int minCz = root.contains("minChunkZ") ? root.getIntOr("minChunkZ", 0) : ((slot.minZ - MemorySnapshotBuilder.RIM_WIDTH - 6) >> 4);
+        int maxCz = root.contains("maxChunkZ") ? root.getIntOr("maxChunkZ", 0) : ((slot.maxZ + MemorySnapshotBuilder.RIM_WIDTH + 6) >> 4);
 
         for (int cx = minCx; cx <= maxCx; cx++) {
             for (int cz = minCz; cz <= maxCz; cz++) {
-                long key = ChunkPos.asLong(cx, cz);
+                long key = ChunkPos.pack(cx, cz);
                 if (!chunkMap.containsKey(key)) {
                     int cdx = cx - centerChunkX;
                     int cdz = cz - centerChunkZ;
@@ -358,17 +352,15 @@ public final class MemorySnapshotBackup {
                 BlockPos feet = p.blockPosition();
                 if (!SafeTeleportHelper.isAirSafePos(memoryLevel, feet)) {
                     p.fallDistance = 0.0f;
-                    p.teleportTo(memoryLevel, slot.centerX + 0.5, slot.centerY, slot.centerZ + 0.5, Set.of(), p.getYRot(), p.getXRot());
+                    p.teleportTo(memoryLevel, slot.centerX + 0.5, slot.centerY, slot.centerZ + 0.5, Set.of(), p.getYRot(), p.getXRot(), true);
                 }
             }
         }
 
         if (deferred.isEmpty()) {
             if (requester != null) {
-                requester.displayClientMessage(
-                        Component.translatable("message.framebound.memory_reset_done", slot.title).withStyle(ChatFormatting.GOLD),
-                        true
-                );
+                requester.sendOverlayMessage(
+                        Component.translatable("message.framebound.memory_reset_done", slot.title).withStyle(ChatFormatting.GOLD));
             }
         } else {
             MemorySnapshotCopyQueue.enqueueRestore(new MemorySnapshotCopyQueue.RestoreTask(
@@ -379,10 +371,8 @@ public final class MemorySnapshotBackup {
                     deferred
             ));
             if (requester != null) {
-                requester.displayClientMessage(
-                        Component.translatable("message.framebound.memory_reset_started", slot.title).withStyle(ChatFormatting.AQUA),
-                        true
-                );
+                requester.sendOverlayMessage(
+                        Component.translatable("message.framebound.memory_reset_started", slot.title).withStyle(ChatFormatting.AQUA));
             }
         }
         return true;
@@ -425,19 +415,19 @@ public final class MemorySnapshotBackup {
 
         BlockState air = Blocks.AIR.defaultBlockState();
         for (CompoundTag secTag : data.sections()) {
-            int secY = secTag.getInt("secY");
+            int secY = secTag.getIntOr("secY", 0);
             int secIdx = dstChunk.getSectionIndex(secY << 4);
             if (secIdx < 0 || secIdx >= sections.length) {
                 continue;
             }
-            ListTag paletteTag = secTag.getList("palette", Tag.TAG_COMPOUND);
+            ListTag paletteTag = secTag.getListOrEmpty("palette");
             BlockState[] palette = new BlockState[paletteTag.size()];
             for (int p = 0; p < paletteTag.size(); p++) {
-                palette[p] = NbtUtils.readBlockState(blockLookup, paletteTag.getCompound(p));
+                palette[p] = NbtUtils.readBlockState(blockLookup, paletteTag.getCompoundOrEmpty(p));
             }
-            int[] indices = secTag.contains("b", Tag.TAG_BYTE_ARRAY)
-                    ? unpackByteIndices(secTag.getByteArray("b"))
-                    : secTag.getIntArray("i");
+            int[] indices = secTag.contains("b")
+                    ? unpackByteIndices(secTag.getByteArray("b").orElseThrow())
+                    : secTag.getIntArray("i").orElseThrow();
             if (indices.length != SECTION_CELLS || palette.length == 0) {
                 continue;
             }
@@ -463,14 +453,14 @@ public final class MemorySnapshotBackup {
         }
 
         for (CompoundTag beEntry : data.blockEntities()) {
-            BlockPos pos = new BlockPos(beEntry.getInt("x"), beEntry.getInt("y"), beEntry.getInt("z"));
+            BlockPos pos = new BlockPos(beEntry.getIntOr("x", 0), beEntry.getIntOr("y", 0), beEntry.getIntOr("z", 0));
             BlockState state = dstChunk.getBlockState(pos);
             if (state.hasBlockEntity()) {
                 memoryLevel.setBlock(pos, air, Block.UPDATE_KNOWN_SHAPE);
                 memoryLevel.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 BlockEntity dstBe = memoryLevel.getBlockEntity(pos);
                 if (dstBe != null) {
-                    dstBe.loadWithComponents(beEntry.getCompound("data"), registries);
+                    dstBe.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, registries, beEntry.getCompoundOrEmpty("data")));
                     dstBe.setChanged();
                 }
             }

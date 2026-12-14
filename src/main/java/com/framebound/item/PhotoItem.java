@@ -11,7 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -47,72 +47,73 @@ public class PhotoItem extends Item {
         if (data == null || !data.hasReleasableMob()) {
             return InteractionResult.PASS;
         }
-        if (!context.getLevel().isClientSide && player instanceof ServerPlayer sp) {
-            if (!sp.getCooldowns().isOnCooldown(this)) {
+        if (!context.getLevel().isClientSide() && player instanceof ServerPlayer sp) {
+            if (!sp.getCooldowns().isOnCooldown(stack)) {
                 BlockPos placePos = context.getClickedPos().relative(context.getClickedFace());
                 float yaw = Mth.wrapDegrees(sp.getYRot() + 180.0f);
                 if (PaintingCreatureManager.releasePortraitCreature(sp, data, Vec3.atBottomCenterOf(placePos), yaw)) {
-                    sp.getCooldowns().addCooldown(this, 20);
+                    sp.getCooldowns().addCooldown(stack, 20);
                 }
             }
         }
-        return InteractionResult.sidedSuccess(context.getLevel().isClientSide);
+        return InteractionResult.SUCCESS;
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         PhotoMetadata photo = stack.get(ModDataComponents.PHOTO_DATA);
         if (photo != null) {
             player.startUsingItem(hand);
-            if (level.isClientSide) ClientBridge.get().raise(hand, photo);
-            return InteractionResultHolder.consume(stack);
+            if (level.isClientSide()) ClientBridge.get().raise(hand, photo);
+            return InteractionResult.CONSUME;
         }
-        if (level.isClientSide) ClientBridge.get().openSinglePhoto(hand);
-        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        if (level.isClientSide()) ClientBridge.get().openSinglePhoto(hand);
+        return InteractionResult.SUCCESS;
     }
 
     @Override
     public int getUseDuration(ItemStack stack, net.minecraft.world.entity.LivingEntity entity) { return 72000; }
 
     @Override
-    public net.minecraft.world.item.UseAnim getUseAnimation(ItemStack stack) {
-        return net.minecraft.world.item.UseAnim.NONE;
+    public net.minecraft.world.item.ItemUseAnimation getUseAnimation(ItemStack stack) {
+        return net.minecraft.world.item.ItemUseAnimation.NONE;
     }
 
     @Override
-    public void releaseUsing(ItemStack stack, Level level, net.minecraft.world.entity.LivingEntity entity, int remaining) {
-        if (level.isClientSide && entity instanceof Player) ClientBridge.get().lower();
+    public boolean releaseUsing(ItemStack stack, Level level, net.minecraft.world.entity.LivingEntity entity, int remaining) {
+        if (level.isClientSide() && entity instanceof Player) ClientBridge.get().lower();
+        return false;
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> tooltip, TooltipFlag flag) {
         PhotoMetadata data = stack.get(ModDataComponents.PHOTO_DATA);
         if (data == null) {
-            tooltip.add(Component.translatable("tooltip.framebound.photo.empty").withStyle(ChatFormatting.GRAY));
+            tooltip.accept(Component.translatable("tooltip.framebound.photo.empty").withStyle(ChatFormatting.GRAY));
             return;
         }
-        tooltip.add(Component.translatable(data.kind().translationKey())
+        tooltip.accept(Component.translatable(data.kind().translationKey())
                 .withStyle(data.kind().chatColor()));
         if (data.hasReleasableMob() || data.capturedMobCount() > 0) {
             String name = (data.primaryMobName() != null && !data.primaryMobName().isBlank())
                     ? data.primaryMobName() : data.primaryMobType();
             String rareMark = data.rareSubject() ? " ★" : "";
-            tooltip.add(Component.translatable("tooltip.framebound.photo.creature", name + rareMark, data.capturedMobCount())
+            tooltip.accept(Component.translatable("tooltip.framebound.photo.creature", name + rareMark, data.capturedMobCount())
                     .withStyle(data.rareSubject() ? ChatFormatting.GOLD : ChatFormatting.GREEN));
         }
         if (data.favorite()) {
-            tooltip.add(Component.translatable("tooltip.framebound.photo.favorited").withStyle(ChatFormatting.GOLD));
+            tooltip.accept(Component.translatable("tooltip.framebound.photo.favorited").withStyle(ChatFormatting.GOLD));
         }
         if (!data.note().isBlank()) {
-            tooltip.add(Component.literal(data.note()).withStyle(ChatFormatting.ITALIC, ChatFormatting.GRAY));
+            tooltip.accept(Component.literal(data.note()).withStyle(ChatFormatting.ITALIC, ChatFormatting.GRAY));
         }
-        tooltip.add(Component.literal(String.format("XYZ: %d, %d, %d",
+        tooltip.accept(Component.literal(String.format("XYZ: %d, %d, %d",
                 (int) Math.floor(data.x()), (int) Math.floor(data.y()), (int) Math.floor(data.z())))
                 .withStyle(ChatFormatting.DARK_GRAY));
-        tooltip.add(Component.translatable("tooltip.framebound.photo.use").withStyle(ChatFormatting.GRAY));
+        tooltip.accept(Component.translatable("tooltip.framebound.photo.use").withStyle(ChatFormatting.GRAY));
         if (data.hasReleasableMob()) {
-            tooltip.add(Component.translatable("tooltip.framebound.photo.release_hint").withStyle(ChatFormatting.AQUA));
+            tooltip.accept(Component.translatable("tooltip.framebound.photo.release_hint").withStyle(ChatFormatting.AQUA));
         }
     }
 }

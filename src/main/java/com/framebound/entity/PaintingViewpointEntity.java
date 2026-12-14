@@ -171,7 +171,7 @@ public class PaintingViewpointEntity extends Entity {
     }
 
     @Override
-    protected AABB makeBoundingBox() {
+    protected AABB makeBoundingBox(net.minecraft.world.phys.Vec3 location) {
         double yawRad = Math.toRadians(this.getYRot());
         double rightX = Math.abs(-Math.cos(yawRad));
         double rightZ = Math.abs(-Math.sin(yawRad));
@@ -204,13 +204,10 @@ public class PaintingViewpointEntity extends Entity {
         return true;
     }
 
-    @Override
-    public boolean isInvulnerableTo(DamageSource source) {
-        return true;
-    }
+    
 
     @Override
-    public boolean canBeCollidedWith() {
+    public boolean canBeCollidedWith(Entity other) {
         return false;
     }
 
@@ -225,9 +222,9 @@ public class PaintingViewpointEntity extends Entity {
     }
 
     @Override
-    public InteractionResult interact(Player player, InteractionHand hand) {
-        if (level().isClientSide && isOriginWindow() && !player.isShiftKeyDown()) com.framebound.ClientBridge.get().home();
-        if (!this.level().isClientSide && player instanceof ServerPlayer sp) {
+    public InteractionResult interact(Player player, InteractionHand hand, net.minecraft.world.phys.Vec3 hit) {
+        if (level().isClientSide() && isOriginWindow() && !player.isShiftKeyDown()) com.framebound.ClientBridge.get().home();
+        if (!this.level().isClientSide() && player instanceof ServerPlayer sp) {
             if (sp.isShiftKeyDown()) {
                 PaintingViewpointManager.cycleDisplayMode(sp, getSlotIndex());
             } else if (!isOriginWindow()) {
@@ -238,12 +235,12 @@ public class PaintingViewpointEntity extends Entity {
                 }
             }
         }
-        return InteractionResult.sidedSuccess(this.level().isClientSide);
+        return InteractionResult.SUCCESS;
     }
 
     @Override
-    public boolean hurt(DamageSource source, float amount) {
-        if (!this.level().isClientSide && source.getEntity() instanceof ServerPlayer sp && sp.isShiftKeyDown()) {
+    public boolean hurtServer(net.minecraft.server.level.ServerLevel server, DamageSource source, float amount) {
+        if (!this.level().isClientSide() && source.getEntity() instanceof ServerPlayer sp && sp.isShiftKeyDown()) {
             if (isOriginWindow()) {
                 PaintingViewpointManager.resetOriginViewpoint(sp, getSlotIndex(), this.clusterIndex, this.islandIndex);
             } else {
@@ -254,12 +251,12 @@ public class PaintingViewpointEntity extends Entity {
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag tag) {
+    protected void readAdditionalSaveData(net.minecraft.world.level.storage.ValueInput tag) {
         // Transient managed entity; persisted inside FrameboundSavedData instead.
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag tag) {
+    protected void addAdditionalSaveData(net.minecraft.world.level.storage.ValueOutput tag) {
         // Transient managed entity; persisted inside FrameboundSavedData instead.
     }
 }

@@ -31,27 +31,27 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.vehicle.AbstractMinecart;
-import net.minecraft.world.item.AxeItem;
+import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
+
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BoneMealItem;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.FireChargeItem;
 import net.minecraft.world.item.FlintAndSteelItem;
 import net.minecraft.world.item.HangingEntityItem;
-import net.minecraft.world.item.HoeItem;
+
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ShearsItem;
-import net.minecraft.world.item.ShovelItem;
+
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import org.slf4j.Logger;
@@ -66,9 +66,9 @@ public class FrameboundMod implements ModInitializer {
     public static final String MOD_ID = "framebound";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-    public static final ResourceLocation MEMORY_WORLD_ID = ResourceLocation.fromNamespaceAndPath(MOD_ID, "memory_world");
+    public static final Identifier MEMORY_WORLD_ID = Identifier.fromNamespaceAndPath(MOD_ID, "memory_world");
     public static final ResourceKey<Level> MEMORY_WORLD_KEY = ResourceKey.create(Registries.DIMENSION, MEMORY_WORLD_ID);
-    public static final ResourceLocation OVERWORLD_ID = ResourceLocation.withDefaultNamespace("overworld");
+    public static final Identifier OVERWORLD_ID = Identifier.withDefaultNamespace("overworld");
     private static final Map<UUID, Long> LAST_GALLERY_CROSS_TICK = new HashMap<>();
 
     public static boolean shouldSuppressFireSpread(ResourceKey<Level> dimension) {
@@ -99,7 +99,7 @@ public class FrameboundMod implements ModInitializer {
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
             if (world.dimension().equals(MEMORY_WORLD_KEY)
                     && entity instanceof Mob mob
-                    && !mob.getTags().contains(CreatureSnapshotHelper.SNAPSHOT_MOB_TAG)) {
+                    && !mob.entityTags().contains(CreatureSnapshotHelper.SNAPSHOT_MOB_TAG)) {
                 mob.discard();
             }
         });
@@ -205,10 +205,8 @@ public class FrameboundMod implements ModInitializer {
             FrameboundSavedData data = FrameboundSavedData.get(serverLevel.getServer());
             if (data.findClusterContainingBridgePos(pos).isPresent()) {
                 serverLevel.playSound(null, pos, SoundEvents.WOOD_HIT, SoundSource.BLOCKS, 0.5f, 1.3f);
-                player.displayClientMessage(
-                        Component.translatable("message.framebound.bridge_protected").withStyle(ChatFormatting.YELLOW),
-                        true
-                );
+                player.sendOverlayMessage(
+                        Component.translatable("message.framebound.bridge_protected").withStyle(ChatFormatting.YELLOW));
                 return false;
             }
 
@@ -218,10 +216,8 @@ public class FrameboundMod implements ModInitializer {
                     : data.findSlotContaining(pos.getX(), pos.getZ());
             if (slotOpt.isPresent() && slotOpt.get().locked) {
                 serverLevel.playSound(null, pos, SoundEvents.WOOD_HIT, SoundSource.BLOCKS, 0.5f, 1.3f);
-                player.displayClientMessage(
-                        Component.translatable("message.framebound.memory_locked").withStyle(ChatFormatting.YELLOW),
-                        true
-                );
+                player.sendOverlayMessage(
+                        Component.translatable("message.framebound.memory_locked").withStyle(ChatFormatting.YELLOW));
                 return false;
             }
             if (player.isCreative()) {
@@ -263,10 +259,8 @@ public class FrameboundMod implements ModInitializer {
             }
             serverLevel.sendParticles(ParticleTypes.END_ROD, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                     6, 0.2, 0.2, 0.2, 0.01);
-            player.displayClientMessage(
-                    Component.translatable("message.framebound.memory_block_dissolved").withStyle(ChatFormatting.GOLD),
-                    true
-            );
+            player.sendOverlayMessage(
+                    Component.translatable("message.framebound.memory_block_dissolved").withStyle(ChatFormatting.GOLD));
             return false;
         });
 
@@ -280,10 +274,8 @@ public class FrameboundMod implements ModInitializer {
             }
             BlockPos pos = hitResult.getBlockPos();
             if (isSlotLockedAt(serverLevel, pos, player)) {
-                player.displayClientMessage(
-                        Component.translatable("message.framebound.memory_locked").withStyle(ChatFormatting.YELLOW),
-                        true
-                );
+                player.sendOverlayMessage(
+                        Component.translatable("message.framebound.memory_locked").withStyle(ChatFormatting.YELLOW));
                 return InteractionResult.FAIL;
             }
             return InteractionResult.PASS;
@@ -293,19 +285,15 @@ public class FrameboundMod implements ModInitializer {
             if (!(world instanceof ServerLevel serverLevel) || !serverLevel.dimension().equals(MEMORY_WORLD_KEY)) {
                 return InteractionResult.PASS;
             }
-            if (entity instanceof AbstractMinecart && entity.getTags().contains(BridgeMinecartManager.BRIDGE_CART_TAG)) {
-                player.displayClientMessage(
-                        Component.translatable("message.framebound.bridge_cart_protected").withStyle(ChatFormatting.YELLOW),
-                        true
-                );
+            if (entity instanceof AbstractMinecart && entity.entityTags().contains(BridgeMinecartManager.BRIDGE_CART_TAG)) {
+                player.sendOverlayMessage(
+                        Component.translatable("message.framebound.bridge_cart_protected").withStyle(ChatFormatting.YELLOW));
                 return InteractionResult.FAIL;
             }
-            if (entity instanceof Mob mob && mob.getTags().contains(CreatureSnapshotHelper.SNAPSHOT_MOB_TAG)) {
+            if (entity instanceof Mob mob && mob.entityTags().contains(CreatureSnapshotHelper.SNAPSHOT_MOB_TAG)) {
                 if (isSlotLockedAt(serverLevel, mob.blockPosition(), player)) {
-                    player.displayClientMessage(
-                            Component.translatable("message.framebound.memory_locked").withStyle(ChatFormatting.YELLOW),
-                            true
-                    );
+                    player.sendOverlayMessage(
+                            Component.translatable("message.framebound.memory_locked").withStyle(ChatFormatting.YELLOW));
                     return InteractionResult.FAIL;
                 }
             }
@@ -315,19 +303,17 @@ public class FrameboundMod implements ModInitializer {
         UseItemCallback.EVENT.register((player, world, hand) -> {
             ItemStack stack = player.getItemInHand(hand);
             if (!(world instanceof ServerLevel serverLevel) || !serverLevel.dimension().equals(MEMORY_WORLD_KEY)) {
-                return InteractionResultHolder.pass(stack);
+                return InteractionResult.PASS;
             }
             if (!(stack.getItem() instanceof BucketItem)) {
-                return InteractionResultHolder.pass(stack);
+                return InteractionResult.PASS;
             }
             if (isSlotLockedAt(serverLevel, player.blockPosition(), player)) {
-                player.displayClientMessage(
-                        Component.translatable("message.framebound.memory_locked").withStyle(ChatFormatting.YELLOW),
-                        true
-                );
-                return InteractionResultHolder.fail(stack);
+                player.sendOverlayMessage(
+                        Component.translatable("message.framebound.memory_locked").withStyle(ChatFormatting.YELLOW));
+                return InteractionResult.FAIL;
             }
-            return InteractionResultHolder.pass(stack);
+            return InteractionResult.PASS;
         });
     }
 
@@ -438,9 +424,7 @@ public class FrameboundMod implements ModInitializer {
                 || item instanceof FlintAndSteelItem
                 || item instanceof FireChargeItem
                 || item instanceof BoneMealItem
-                || item instanceof ShovelItem
-                || item instanceof HoeItem
-                || item instanceof AxeItem
+                || item.components().has(net.minecraft.core.component.DataComponents.TOOL)
                 || item instanceof ShearsItem
                 || item instanceof HangingEntityItem;
     }

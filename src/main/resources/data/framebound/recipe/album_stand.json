@@ -7,18 +7,10 @@
     "SSS"
   ],
   "key": {
-    "G": {
-      "item": "minecraft:gold_nugget"
-    },
-    "L": {
-      "item": "minecraft:lectern"
-    },
-    "P": {
-      "tag": "minecraft:planks"
-    },
-    "S": {
-      "tag": "minecraft:wooden_slabs"
-    }
+    "G": "minecraft:gold_nugget",
+    "L": "minecraft:lectern",
+    "P": "#minecraft:planks",
+    "S": "#minecraft:wooden_slabs"
   },
   "result": {
     "id": "framebound:album_stand",

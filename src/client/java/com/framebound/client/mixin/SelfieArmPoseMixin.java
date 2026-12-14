@@ -1,20 +1,20 @@
 package com.framebound.client.mixin;
 
-import com.framebound.client.SelfieClient;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.entity.player.PlayerRenderer;
-import net.minecraft.world.InteractionHand;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.*;
+import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(PlayerRenderer.class)
+@Mixin(ArmedEntityRenderState.class)
 abstract class SelfieArmPoseMixin {
-    @Inject(method = "getArmPose", at = @At("HEAD"), cancellable = true)
-    private static void framebound$emptySelfieHands(AbstractClientPlayer player, InteractionHand hand,
-            CallbackInfoReturnable<HumanoidModel.ArmPose> cir) {
-        if (SelfieClient.hideHeldItems(player)) cir.setReturnValue(HumanoidModel.ArmPose.EMPTY);
+    @Inject(method="extractArmedEntityRenderState",at=@At("TAIL"))
+    private static void framebound$empty(LivingEntity entity,ArmedEntityRenderState state,net.minecraft.client.renderer.item.ItemModelResolver resolver,float partial,CallbackInfo ci){
+        if(!com.framebound.client.SelfieClient.hideHeldItems(entity))return;
+        state.rightArmPose=state.leftArmPose=HumanoidModel.ArmPose.EMPTY;
+        state.rightHandItemState.clear();
+        state.leftHandItemState.clear();
+        state.rightHandItemStack=state.leftHandItemStack=net.minecraft.world.item.ItemStack.EMPTY;
     }
 }

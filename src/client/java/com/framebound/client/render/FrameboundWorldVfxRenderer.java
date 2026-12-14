@@ -6,14 +6,14 @@ import com.framebound.client.PhotoAfterglow;
 import com.framebound.client.FrameboundVfxClient;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.util.LightCoordsUtil;
+import com.framebound.client.render.SceneBuffers;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -26,33 +26,33 @@ import java.util.List;
  * - Living photo creature summoning viewfinder circles & starlight pillars
  */
 public final class FrameboundWorldVfxRenderer {
-    public static final ResourceLocation VFX_WHITE =
-            ResourceLocation.fromNamespaceAndPath(FrameboundMod.MOD_ID, "textures/vfx/vfx_white.png");
-    public static final ResourceLocation VFX_GLOW_STRIP =
-            ResourceLocation.fromNamespaceAndPath(FrameboundMod.MOD_ID, "textures/vfx/vfx_glow_strip.png");
-    public static final ResourceLocation VFX_ADDITIVE_STRIP =
-            ResourceLocation.fromNamespaceAndPath(FrameboundMod.MOD_ID, "textures/vfx/vfx_additive_strip.png");
-    public static final ResourceLocation VFX_RING =
-            ResourceLocation.fromNamespaceAndPath(FrameboundMod.MOD_ID, "textures/vfx/vfx_ring.png");
-    public static final ResourceLocation VFX_ADDITIVE_RING =
-            ResourceLocation.fromNamespaceAndPath(FrameboundMod.MOD_ID, "textures/vfx/vfx_additive_ring.png");
+    public static final Identifier VFX_WHITE =
+            Identifier.fromNamespaceAndPath(FrameboundMod.MOD_ID, "textures/vfx/vfx_white.png");
+    public static final Identifier VFX_GLOW_STRIP =
+            Identifier.fromNamespaceAndPath(FrameboundMod.MOD_ID, "textures/vfx/vfx_glow_strip.png");
+    public static final Identifier VFX_ADDITIVE_STRIP =
+            Identifier.fromNamespaceAndPath(FrameboundMod.MOD_ID, "textures/vfx/vfx_additive_strip.png");
+    public static final Identifier VFX_RING =
+            Identifier.fromNamespaceAndPath(FrameboundMod.MOD_ID, "textures/vfx/vfx_ring.png");
+    public static final Identifier VFX_ADDITIVE_RING =
+            Identifier.fromNamespaceAndPath(FrameboundMod.MOD_ID, "textures/vfx/vfx_additive_ring.png");
 
     private FrameboundWorldVfxRenderer() {
     }
 
-    public static void render(WorldRenderContext context) {
+    public static void render(LevelRenderContext context) {
         if (CameraViewfinderClient.isPanoramaCapturing()
-                || context.matrixStack() == null
-                || context.consumers() == null
-                || context.world() == null) {
+                || context.poseStack() == null
+                || new SceneBuffers(context.submitNodeCollector()) == null
+                || net.minecraft.client.Minecraft.getInstance().level == null) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        float partialTick = context.tickCounter().getGameTimeDeltaPartialTick(false);
-        Vec3 camPos = context.camera().getPosition();
-        PoseStack poseStack = context.matrixStack();
-        MultiBufferSource consumers = context.consumers();
-        ClientLevel level = context.world();
+        float partialTick = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        Vec3 camPos = context.gameRenderer().mainCamera().position();
+        PoseStack poseStack = context.poseStack();
+        SceneBuffers consumers = new SceneBuffers(context.submitNodeCollector());
+        ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
 
         poseStack.pushPose();
         poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
@@ -62,7 +62,7 @@ public final class FrameboundWorldVfxRenderer {
             Vec3 p = mc.player.getPosition(partialTick);
             float angle = (level.getGameTime() % 120 + partialTick) * Mth.TWO_PI / 120f;
             var pose = poseStack.last();
-            var ring = consumers.getBuffer(RenderType.entityTranslucentEmissive(VFX_RING, false));
+            var ring = consumers.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucentEmissive(VFX_RING));
             emitHorizontalRing(ring, pose, pose.pose(), (float)p.x, (float)p.y + .045f, (float)p.z,
                     1.12f, angle, 178, 105, 255, Math.round(230 * pulse), false);
             emitHorizontalRing(ring, pose, pose.pose(), (float)p.x, (float)p.y + .12f, (float)p.z,
@@ -75,7 +75,7 @@ public final class FrameboundWorldVfxRenderer {
 
     private static void renderCreatureSummons(
             PoseStack poseStack,
-            MultiBufferSource consumers,
+            SceneBuffers consumers,
             ClientLevel level,
             float partialTick
     ) {
@@ -86,11 +86,11 @@ public final class FrameboundWorldVfxRenderer {
         float duration = FrameboundVfxClient.getSummonDurationTicks();
         PoseStack.Pose pose = poseStack.last();
         Matrix4f mat = pose.pose();
-        VertexConsumer addRing = consumers.getBuffer(RenderType.eyes(VFX_ADDITIVE_RING));
-        VertexConsumer glowRing = consumers.getBuffer(RenderType.entityTranslucentEmissive(VFX_RING, false));
-        VertexConsumer addStrip = consumers.getBuffer(RenderType.eyes(VFX_ADDITIVE_STRIP));
-        VertexConsumer glowStrip = consumers.getBuffer(RenderType.entityTranslucentEmissive(VFX_GLOW_STRIP, false));
-        VertexConsumer white = consumers.getBuffer(RenderType.entityTranslucentEmissive(VFX_WHITE, false));
+        VertexConsumer addRing = consumers.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.eyes(VFX_ADDITIVE_RING));
+        VertexConsumer glowRing = consumers.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucentEmissive(VFX_RING));
+        VertexConsumer addStrip = consumers.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.eyes(VFX_ADDITIVE_STRIP));
+        VertexConsumer glowStrip = consumers.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucentEmissive(VFX_GLOW_STRIP));
+        VertexConsumer white = consumers.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucentEmissive(VFX_WHITE));
 
         for (FrameboundVfxClient.CreatureSummon summon : summons) {
             float progress = Mth.clamp((summon.elapsedTicks + partialTick) / duration, 0.0f, 1.0f);
@@ -272,7 +272,7 @@ public final class FrameboundWorldVfxRenderer {
         if (a <= 0) {
             return;
         }
-        int light = LightTexture.FULL_BRIGHT;
+        int light = LightCoordsUtil.FULL_BRIGHT;
         vc.addVertex(mat, x0, y0, z0).setColor(r, g, b, a).setUv(u0, v0)
                 .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0f, 1f, 0f);
         vc.addVertex(mat, x1, y1, z1).setColor(r, g, b, a).setUv(u0, v1)

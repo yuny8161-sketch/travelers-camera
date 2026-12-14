@@ -7,7 +7,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,7 +25,7 @@ import java.util.UUID;
  */
 public final class ClientPanoramaManager {
     private static final Logger LOGGER = LoggerFactory.getLogger("framebound-client-pano");
-    private static final Map<UUID, ResourceLocation> ATLAS_TEXTURES = new HashMap<>();
+    private static final Map<UUID, Identifier> ATLAS_TEXTURES = new HashMap<>();
     private static final Map<UUID, Integer> ATLAS_FACE_COUNTS = new HashMap<>();
     private static final Map<UUID, byte[]> DEPTH_CACHE = new HashMap<>();
     private static final Set<UUID> PENDING = new HashSet<>();
@@ -54,11 +54,11 @@ public final class ClientPanoramaManager {
         registerPanorama(photoId, atlasPngBytes, depthBytes);
     }
 
-    public static ResourceLocation getAtlasOrRequest(UUID photoId) {
+    public static Identifier getAtlasOrRequest(UUID photoId) {
         if (photoId == null) {
             return null;
         }
-        ResourceLocation cached = ATLAS_TEXTURES.get(photoId);
+        Identifier cached = ATLAS_TEXTURES.get(photoId);
         if (cached != null) {
             return cached;
         }
@@ -88,13 +88,13 @@ public final class ClientPanoramaManager {
                     PortalDepthMath.LEGACY_FACE_COUNT,
                     Math.min(PortalDepthMath.FACE_COUNT, Math.round((float) image.getWidth() / Math.max(1, image.getHeight())))
             );
-            DynamicTexture texture = new DynamicTexture(image);
-            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(
+            DynamicTexture texture = new DynamicTexture(()->"framebound photo", image);
+            Identifier id = Identifier.fromNamespaceAndPath(
                     FrameboundMod.MOD_ID,
                     "pano/" + photoId.toString().replace("-", "")
             );
             Minecraft mc = Minecraft.getInstance();
-            ResourceLocation previous = ATLAS_TEXTURES.put(photoId, id);
+            Identifier previous = ATLAS_TEXTURES.put(photoId, id);
             if (previous != null && !previous.equals(id)) {
                 mc.getTextureManager().release(previous);
             }
@@ -114,7 +114,7 @@ public final class ClientPanoramaManager {
 
     public static void clearAll() {
         Minecraft mc = Minecraft.getInstance();
-        for (ResourceLocation id : ATLAS_TEXTURES.values()) {
+        for (Identifier id : ATLAS_TEXTURES.values()) {
             mc.getTextureManager().release(id);
         }
         ATLAS_TEXTURES.clear();

@@ -13,7 +13,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -42,24 +42,22 @@ public class PhotoFrameItem extends Item {
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (player.isShiftKeyDown()) {
-            if (!level.isClientSide) {
+            if (!level.isClientSide()) {
                 PhotoFrameSize current = stack.get(ModDataComponents.FRAME_SIZE);
                 if (current == PhotoFrameSize.EPIC_SCROLL) stack.remove(ModDataComponents.FRAME_SIZE);
                 else stack.set(ModDataComponents.FRAME_SIZE, current == null ? PhotoFrameSize.SMALL : current.next());
                 level.playSound(null, player.getX(), player.getY(), player.getZ(),
                         SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.7f, 1.15f);
-                player.displayClientMessage(
+                player.sendOverlayMessage(
                         Component.translatable("message.framebound.frame_size_changed",
-                                sizeLabel(stack)).withStyle(ChatFormatting.AQUA),
-                        true
-                );
+                                sizeLabel(stack)).withStyle(ChatFormatting.AQUA));
             }
-            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+            return InteractionResult.SUCCESS;
         }
-        return InteractionResultHolder.pass(stack);
+        return InteractionResult.PASS;
     }
 
     @Override
@@ -77,7 +75,7 @@ public class PhotoFrameItem extends Item {
             return InteractionResult.FAIL;
         }
 
-        if (level.isClientSide) return InteractionResult.SUCCESS;
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
         PhotoFrameSize preferred = stack.get(ModDataComponents.FRAME_SIZE);
         PhotoFrameEntity frameEntity = new PhotoFrameEntity(level, attachPos, face, PhotoFrameSize.SMALL);
         frameEntity.setFrameStyle(stack.getOrDefault(ModDataComponents.FRAME_STYLE, FrameStyle.WOOD));
@@ -88,10 +86,8 @@ public class PhotoFrameItem extends Item {
         });
         if (match == null) {
             if (player != null) {
-                player.displayClientMessage(
-                        Component.translatable("message.framebound.frame_no_space").withStyle(ChatFormatting.YELLOW),
-                        true
-                );
+                player.sendOverlayMessage(
+                        Component.translatable("message.framebound.frame_no_space").withStyle(ChatFormatting.YELLOW));
             }
             return InteractionResult.CONSUME;
         }
@@ -104,18 +100,18 @@ public class PhotoFrameItem extends Item {
                 stack.shrink(1);
             }
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.SUCCESS;
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("tooltip.framebound.photo_frame.size",
+    public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> tooltip, TooltipFlag flag) {
+        tooltip.accept(Component.translatable("tooltip.framebound.photo_frame.size",
                 sizeLabel(stack)).withStyle(ChatFormatting.AQUA));
-        tooltip.add(Component.translatable("tooltip.framebound.photo_frame.style",
+        tooltip.accept(Component.translatable("tooltip.framebound.photo_frame.style",
                 Component.translatable(stack.getOrDefault(ModDataComponents.FRAME_STYLE, FrameStyle.WOOD).key()))
                 .withStyle(ChatFormatting.GOLD));
-        tooltip.add(Component.translatable("tooltip.framebound.photo_frame.use1").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("tooltip.framebound.photo_frame.use2").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("tooltip.framebound.photo_frame.use3").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.accept(Component.translatable("tooltip.framebound.photo_frame.use1").withStyle(ChatFormatting.GRAY));
+        tooltip.accept(Component.translatable("tooltip.framebound.photo_frame.use2").withStyle(ChatFormatting.GRAY));
+        tooltip.accept(Component.translatable("tooltip.framebound.photo_frame.use3").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

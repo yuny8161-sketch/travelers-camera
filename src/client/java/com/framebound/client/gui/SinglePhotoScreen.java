@@ -12,11 +12,11 @@ import com.framebound.client.ClientPhotoTextureManager;
 import com.framebound.client.MemoryAtmosphereClient;
 import com.framebound.network.ModPayloads;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 
@@ -120,12 +120,13 @@ public class SinglePhotoScreen extends Screen {
     private void openLightbox() {
         PhotoMetadata p = getPhoto();
         if (p != null && this.minecraft != null) {
-            this.minecraft.setScreen(new PhotoViewerScreen(this, hand, p));
+            this.minecraft.gui.setScreen(new PhotoViewerScreen(this, hand, p));
         }
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        double mouseX=event.x(),mouseY=event.y(); int button=event.button();
         if (button == 0) {
             int imgX = (this.width - CARD_W) / 2 + 14;
             int imgY = (this.height - CARD_H) / 2 + 12;
@@ -136,7 +137,7 @@ public class SinglePhotoScreen extends Screen {
                 }
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(mouseX,mouseY,event.buttonInfo()),doubleClick);
     }
 
     @Override
@@ -174,17 +175,17 @@ public class SinglePhotoScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(graphics, mouseX, mouseY, partialTick);
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractBackground(graphics, mouseX, mouseY, partialTick);
         int lx = (this.width - CARD_W) / 2;
         int ty = (this.height - CARD_H) / 2;
 
         graphics.fill(lx, ty, lx + CARD_W, ty + CARD_H, 0xFFFBF6EA);
-        graphics.renderOutline(lx, ty, CARD_W, CARD_H, 0xFFB89E7A);
+        graphics.outline(lx, ty, CARD_W, CARD_H, 0xFFB89E7A);
 
         PhotoMetadata photo = getPhoto();
         if (photo == null) {
-            graphics.drawCenteredString(this.font, Component.translatable("tooltip.framebound.photo.empty"),
+            graphics.centeredText(this.font, Component.translatable("tooltip.framebound.photo.empty"),
                     lx + CARD_W / 2, ty + 70, 0xFF5A4632);
         } else {
             int imgX = lx + 14;
@@ -193,30 +194,30 @@ public class SinglePhotoScreen extends Screen {
             int imgH = 108;
             boolean hovered = mouseX >= imgX && mouseX <= imgX + imgW && mouseY >= imgY && mouseY <= imgY + imgH;
             photoRect = new Rect(imgX,imgY,imgW,imgH);
-            ResourceLocation tex = ClientPhotoTextureManager.getOrRequest(photo.photoId());
+            Identifier tex = ClientPhotoTextureManager.getOrRequest(photo.photoId());
             if (tex != null) {
-                graphics.blit(tex, imgX, imgY, imgW, imgH, 0f, 0f, 1, 1, 1, 1);
+                graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, tex,imgX,imgY,0f,0f,imgW,imgH,1, 1, 1, 1);
                 if (hovered) {
-                    graphics.renderOutline(imgX - 1, imgY - 1, imgW + 2, imgH + 2, 0xFFD9AE62);
+                    graphics.outline(imgX - 1, imgY - 1, imgW + 2, imgH + 2, 0xFFD9AE62);
                     Component hint = Component.translatable("gui.framebound.album.click_zoom");
                     int hw = this.font.width(hint) + 10;
                     int hx = imgX + (imgW - hw) / 2;
                     int hy = imgY + imgH - 16;
                     graphics.fill(hx, hy, hx + hw, hy + 13, 0xCC1E140E);
-                    graphics.drawCenteredString(this.font, hint, imgX + imgW / 2, hy + 2, 0xFFFFE59A);
+                    graphics.centeredText(this.font, hint, imgX + imgW / 2, hy + 2, 0xFFFFE59A);
                 }
             } else {
                 graphics.fill(imgX, imgY, imgX + imgW, imgY + imgH, 0xFF2B2420);
-                graphics.drawCenteredString(this.font, Component.translatable("gui.framebound.album.loading"),
+                graphics.centeredText(this.font, Component.translatable("gui.framebound.album.loading"),
                         imgX + imgW / 2, imgY + imgH / 2 - 4, 0xFFE6D6B8);
             }
             if (photo.favorite()) {
-                graphics.drawString(this.font, "★ ", imgX, ty + 126, 0xFFD4921C, false);
-                graphics.drawString(this.font, photo.title(), imgX + this.font.width("★ "), ty + 126, 0xFF3E2818, false);
+                graphics.text(this.font, "★ ", imgX, ty + 126, 0xFFD4921C, false);
+                graphics.text(this.font, photo.title(), imgX + this.font.width("★ "), ty + 126, 0xFF3E2818, false);
             } else {
-                graphics.drawString(this.font, photo.title(), imgX, ty + 126, 0xFF3E2818, false);
+                graphics.text(this.font, photo.title(), imgX, ty + 126, 0xFF3E2818, false);
             }
-            graphics.drawString(this.font, Component.translatable(photo.kind().translationKey()),
+            graphics.text(this.font, Component.translatable(photo.kind().translationKey()),
                     imgX, ty + 138, 0xFF000000 | photo.kind().accentColor(), false);
             if (photo.hasReleasableMob() || photo.capturedMobCount() > 0) {
                 String name = (photo.primaryMobName() != null && !photo.primaryMobName().isBlank())
@@ -224,7 +225,7 @@ public class SinglePhotoScreen extends Screen {
                 String rareMark = photo.rareSubject() ? " ★" : "";
                 String mobStr = "🐾 " + name + rareMark
                         + (photo.capturedMobCount() > 1 ? " ×" + photo.capturedMobCount() : "");
-                graphics.drawString(this.font, mobStr, imgX, ty + 150,
+                graphics.text(this.font, mobStr, imgX, ty + 150,
                         photo.rareSubject() ? 0xFFC27B12 : 0xFF287A4B, false);
             }
         }
@@ -234,14 +235,14 @@ public class SinglePhotoScreen extends Screen {
             int msgX = lx + (CARD_W - msgW) / 2;
             int msgY = Math.min(this.height - 16, ty + CARD_H + 6);
             graphics.fill(msgX, msgY, msgX + msgW, msgY + 14, 0xDD251812);
-            graphics.renderOutline(msgX, msgY, msgW, 14, 0xFFD9AE62);
-            graphics.drawCenteredString(this.font, statusMessage, lx + CARD_W / 2, msgY + 3, statusColor);
+            graphics.outline(msgX, msgY, msgW, 14, 0xFFD9AE62);
+            graphics.centeredText(this.font, statusMessage, lx + CARD_W / 2, msgY + 3, statusColor);
         }
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override

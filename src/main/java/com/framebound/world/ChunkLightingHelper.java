@@ -40,8 +40,7 @@ import java.util.concurrent.CompletableFuture;
 public final class ChunkLightingHelper {
     public static final int REPAIR_CHUNKS_PER_TICK = 4;
     private static final long RELIGHT_COOLDOWN_TICKS = 100L;
-    private static final TicketType<ChunkPos> RELIGHT_TICKET =
-            TicketType.create("framebound_relight", Comparator.comparingLong(ChunkPos::toLong), 60);
+    private static final TicketType RELIGHT_TICKET = new TicketType(60, TicketType.FLAG_LOADING);
 
     private static final ArrayDeque<Long> PENDING_REPAIR_CHUNKS = new ArrayDeque<>();
     private static final Set<Long> PENDING_REPAIR_SET = new HashSet<>();
@@ -65,7 +64,7 @@ public final class ChunkLightingHelper {
     public static void queueRegionRepair(int minCx, int maxCx, int minCz, int maxCz) {
         for (int cx = minCx; cx <= maxCx; cx++) {
             for (int cz = minCz; cz <= maxCz; cz++) {
-                long key = ChunkPos.asLong(cx, cz);
+                long key = ChunkPos.pack(cx, cz);
                 if (PENDING_REPAIR_SET.add(key)) {
                     PENDING_REPAIR_CHUNKS.addLast(key);
                 }
@@ -112,8 +111,8 @@ public final class ChunkLightingHelper {
         int diameter = radius * 2 + 1;
         int totalCells = diameter * diameter;
         LevelLightEngine lightEngine = memoryLevel.getChunkSource().getLightEngine();
-        int minBuild = memoryLevel.getMinBuildHeight();
-        int maxBuild = memoryLevel.getMaxBuildHeight();
+        int minBuild = memoryLevel.getMinY();
+        int maxBuild = memoryLevel.getMaxY() + 1;
 
         int scansDone = 0;
         for (ServerPlayer player : memoryLevel.players()) {
@@ -122,9 +121,9 @@ public final class ChunkLightingHelper {
                 int idx = Math.floorMod(scanCursor++, totalCells);
                 int dx = (idx % diameter) - radius;
                 int dz = (idx / diameter) - radius;
-                int cx = pc.x + dx;
-                int cz = pc.z + dz;
-                long key = ChunkPos.asLong(cx, cz);
+                int cx = pc.x() + dx;
+                int cz = pc.z() + dz;
+                long key = ChunkPos.pack(cx, cz);
                 if (PENDING_REPAIR_SET.contains(key)) {
                     continue;
                 }
@@ -167,8 +166,8 @@ public final class ChunkLightingHelper {
         }
         LayerLightEventListener sky = lightEngine.getLayerListener(LightLayer.SKY);
         ChunkPos pos = chunk.getPos();
-        int baseX = pos.x << 4;
-        int baseZ = pos.z << 4;
+        int baseX = pos.x() << 4;
+        int baseZ = pos.z() << 4;
         int[][] samples = {{3, 3}, {3, 12}, {12, 3}, {12, 12}};
         BlockPos.MutableBlockPos checkPos = new BlockPos.MutableBlockPos();
         for (int[] s : samples) {
@@ -190,7 +189,7 @@ public final class ChunkLightingHelper {
                 }
                 checkPos.set(baseX + lx, topBlockY, baseZ + lz);
                 BlockState topState = chunk.getBlockState(checkPos);
-                if (!topState.isAir() && topState.getLightBlock(chunk, checkPos) < 15
+                if (!topState.isAir() && topState.getLightDampening() < 15
                         && sky.getLightValue(checkPos) <= 0) {
                     return true;
                 }
@@ -201,10 +200,10 @@ public final class ChunkLightingHelper {
 
     public static List<ChunkPos> cardinalNeighbors(ChunkPos center) {
         return List.of(
-                new ChunkPos(center.x, center.z - 1),
-                new ChunkPos(center.x, center.z + 1),
-                new ChunkPos(center.x - 1, center.z),
-                new ChunkPos(center.x + 1, center.z)
+                new ChunkPos(center.x(), center.z() - 1),
+                new ChunkPos(center.x(), center.z() + 1),
+                new ChunkPos(center.x() - 1, center.z()),
+                new ChunkPos(center.x() + 1, center.z())
         );
     }
 
@@ -301,14 +300,14 @@ public final class ChunkLightingHelper {
         ));
         dstChunk.initializeLightSources();
         dstChunk.setLightCorrect(false);
-        dstChunk.setUnsaved(true);
+        dstChunk.markUnsaved();
 
         ThreadedLevelLightEngine lightEngine = memoryLevel.getChunkSource().getLightEngine();
         ChunkPos pos = dstChunk.getPos();
-        RECENTLY_RELIT_TICK.put(pos.toLong(), (long) server.getTickCount());
+        RECENTLY_RELIT_TICK.put(pos.pack(), (long) server.getTickCount());
 
         // Hold chunk + 3x3 neighbors at FULL level through Stage 1 + Stage 2 + client packet sync
-        memoryLevel.getChunkSource().addRegionTicket(RELIGHT_TICKET, pos, 2, pos);
+        memoryLevel.getChunkSource().addTicketWithRadius(RELIGHT_TICKET, pos, 2);
 
         if (sendImmediateBlocks) {
             List<ServerPlayer> immediateWatchers = memoryLevel.getChunkSource().chunkMap.getPlayers(pos, false);

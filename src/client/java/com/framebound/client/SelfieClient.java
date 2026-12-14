@@ -2,7 +2,7 @@ package com.framebound.client;
 
 import com.framebound.world.SelfiePose;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -11,22 +11,22 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
+
 
 public final class SelfieClient {
     static KeyMapping TOGGLE, RESET;
 
     static void register() {
-        TOGGLE = bind("selfie", GLFW.GLFW_KEY_B);
-        RESET = bind("selfie_reset", GLFW.GLFW_KEY_R);
+        TOGGLE = bind("selfie", com.mojang.blaze3d.platform.InputConstants.KEY_B);
+        RESET = bind("selfie_reset", com.mojang.blaze3d.platform.InputConstants.KEY_R);
     }
     private static CameraType previous;
     private static SelfiePose pose;
     static float subjectDepth = 2.65f;
 
     private static KeyMapping bind(String name, int key) {
-        return KeyBindingHelper.registerKeyBinding(new KeyMapping("key.framebound." + name,
-                InputConstants.Type.KEYSYM, key, "key.categories.framebound"));
+        return KeyMappingHelper.registerKeyMapping(new KeyMapping("key.framebound." + name,
+                InputConstants.Type.KEYBOARD, key, com.framebound.client.FrameboundClientMod.CATEGORY));
     }
 
     public static boolean active() {
@@ -44,7 +44,7 @@ public final class SelfieClient {
         if (active() && (mc.options.getCameraType() != CameraType.THIRD_PERSON_FRONT
                 || mc.getCameraEntity() != mc.player)) exit();
         while (TOGGLE.consumeClick()) {
-            if (!CameraViewfinderClient.isActive() || mc.player == null || mc.screen != null
+            if (!CameraViewfinderClient.isActive() || mc.player == null || mc.gui.screen() != null
                     || mc.getCameraEntity() != mc.player) continue;
             if (active()) {
                 exit();
@@ -58,15 +58,15 @@ public final class SelfieClient {
             if (active()) pose = SelfiePose.front(mc.player.getYRot());
         }
         if (!active() || !mc.isWindowActive()) return;
-        long window = mc.getWindow().getWindow();
-        int x = axis(window, GLFW.GLFW_KEY_RIGHT, GLFW.GLFW_KEY_LEFT);
-        int y = axis(window, GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_DOWN);
+        long window = mc.getWindow().handle();
+        int x = axis(window, com.mojang.blaze3d.platform.InputConstants.KEY_RIGHT, com.mojang.blaze3d.platform.InputConstants.KEY_LEFT);
+        int y = axis(window, com.mojang.blaze3d.platform.InputConstants.KEY_UP, com.mojang.blaze3d.platform.InputConstants.KEY_DOWN);
         if (x != 0 || y != 0) pose = pose.move(0, x * .022, y * .022);
     }
 
     private static int axis(long window, int plus, int minus) {
-        return (InputConstants.isKeyDown(window, plus) ? 1 : 0)
-                - (InputConstants.isKeyDown(window, minus) ? 1 : 0);
+        return (InputConstants.isKeyDown(plus) ? 1 : 0)
+                - (InputConstants.isKeyDown(minus) ? 1 : 0);
     }
 
     static void exit() {

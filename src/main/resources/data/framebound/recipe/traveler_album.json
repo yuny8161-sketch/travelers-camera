@@ -7,18 +7,10 @@
     "GPG"
   ],
   "key": {
-    "G": {
-      "item": "minecraft:gold_nugget"
-    },
-    "P": {
-      "item": "minecraft:paper"
-    },
-    "L": {
-      "item": "minecraft:leather"
-    },
-    "B": {
-      "item": "minecraft:book"
-    }
+    "G": "minecraft:gold_nugget",
+    "P": "minecraft:paper",
+    "L": "minecraft:leather",
+    "B": "minecraft:book"
   },
   "result": {
     "id": "framebound:traveler_album",

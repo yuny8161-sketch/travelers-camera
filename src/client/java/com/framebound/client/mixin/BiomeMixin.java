@@ -22,7 +22,7 @@ public abstract class BiomeMixin {
     }
 
     @Inject(method = "getPrecipitationAt", at = @At("HEAD"), cancellable = true)
-    private void framebound$overridePrecipitationAt(BlockPos pos, CallbackInfoReturnable<Biome.Precipitation> cir) {
+    private void framebound$overridePrecipitationAt(BlockPos pos, int seaLevel, CallbackInfoReturnable<Biome.Precipitation> cir) {
         WeatherMode override = MemoryAtmosphereClient.getWeatherOverride();
         if (override.forcesSnow()) {
             cir.setReturnValue(Biome.Precipitation.SNOW);
@@ -34,7 +34,7 @@ public abstract class BiomeMixin {
     }
 
     @Inject(method = "coldEnoughToSnow", at = @At("HEAD"), cancellable = true)
-    private void framebound$overrideColdEnoughToSnow(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+    private void framebound$overrideColdEnoughToSnow(BlockPos pos, int seaLevel, CallbackInfoReturnable<Boolean> cir) {
         WeatherMode override = MemoryAtmosphereClient.getWeatherOverride();
         if (override.forcesSnow()) {
             cir.setReturnValue(true);

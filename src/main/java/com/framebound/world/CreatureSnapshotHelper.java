@@ -5,14 +5,14 @@ import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.FloatTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.animal.Fox;
-import net.minecraft.world.entity.animal.MushroomCow;
-import net.minecraft.world.entity.animal.Panda;
-import net.minecraft.world.entity.animal.Sheep;
+import net.minecraft.world.entity.animal.fox.Fox;
+import net.minecraft.world.entity.animal.cow.MushroomCow;
+import net.minecraft.world.entity.animal.panda.Panda;
+import net.minecraft.world.entity.animal.sheep.Sheep;
 import net.minecraft.world.entity.animal.axolotl.Axolotl;
 import net.minecraft.world.entity.animal.goat.Goat;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
@@ -90,10 +90,10 @@ public final class CreatureSnapshotHelper {
         if (mob instanceof Panda panda && panda.isBrown()) {
             return true;
         }
-        if (mob instanceof Fox fox && fox.getVariant() == Fox.Type.SNOW) {
+        if (mob instanceof Fox fox && fox.getVariant() == Fox.Variant.SNOW) {
             return true;
         }
-        if (mob instanceof MushroomCow mooshroom && mooshroom.getVariant() == MushroomCow.MushroomType.BROWN) {
+        if (mob instanceof MushroomCow mooshroom && mooshroom.getVariant() == MushroomCow.Variant.BROWN) {
             return true;
         }
         if (mob instanceof Goat goat && goat.isScreamingGoat()) {
@@ -115,10 +115,9 @@ public final class CreatureSnapshotHelper {
     }
 
     public static CompoundTag sanitizeMobNbt(Mob mob) {
-        CompoundTag raw = new CompoundTag();
-        mob.save(raw);
-        ResourceLocation key = EntityType.getKey(mob.getType());
-        if (key != null && (!raw.contains("id", Tag.TAG_STRING) || raw.getString("id").isBlank())) {
+        CompoundTag raw = SceneProps.snapshot(mob);
+        Identifier key = EntityType.getKey(mob.getType());
+        if (key != null && (!raw.contains("id") || raw.getStringOr("id", "").isBlank())) {
             raw.putString("id", key.toString());
         }
         return sanitizeRawNbt(raw);
@@ -129,7 +128,7 @@ public final class CreatureSnapshotHelper {
         for (String key : STRIPPED_KEYS) {
             clean.remove(key);
         }
-        if (clean.contains("Health", Tag.TAG_ANY_NUMERIC) && clean.getFloat("Health") <= 0.0f) {
+        if (clean.contains("Health") && clean.getFloatOr("Health", 0f) <= 0.0f) {
             clean.remove("Health");
         }
         return clean;

@@ -24,7 +24,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "framebound:return_watch"
+        "recipes": "framebound:return_watch"
       }
     }
   },

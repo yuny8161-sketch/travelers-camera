@@ -7,18 +7,10 @@
     "SGS"
   ],
   "key": {
-    "S": {
-      "item": "minecraft:stick"
-    },
-    "G": {
-      "item": "minecraft:gold_nugget"
-    },
-    "P": {
-      "tag": "minecraft:planks"
-    },
-    "F": {
-      "item": "minecraft:item_frame"
-    }
+    "S": "minecraft:stick",
+    "G": "minecraft:gold_nugget",
+    "P": "#minecraft:planks",
+    "F": "minecraft:item_frame"
   },
   "result": {
     "id": "framebound:photo_frame",

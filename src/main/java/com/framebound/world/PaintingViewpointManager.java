@@ -211,10 +211,10 @@ public final class PaintingViewpointManager {
     }
 
     public static void syncForPlayer(ServerPlayer player) {
-        if (player == null || !player.serverLevel().dimension().equals(FrameboundMod.MEMORY_WORLD_KEY)) {
+        if (player == null || !player.level().dimension().equals(FrameboundMod.MEMORY_WORLD_KEY)) {
             return;
         }
-        MinecraftServer server = player.server;
+        MinecraftServer server = player.level().getServer();
         ServerLevel memoryLevel = server.getLevel(FrameboundMod.MEMORY_WORLD_KEY);
         if (memoryLevel == null) {
             return;
@@ -398,14 +398,12 @@ public final class PaintingViewpointManager {
         origin.relYaw = updated.relYaw;
         target.savedData().setDirty();
 
-        syncAllContextsForSlot(player.server, slot);
+        syncAllContextsForSlot(player.level().getServer(), slot);
         WorldViewpointPose worldPose = toWorldPose(slot, target.island(), origin);
-        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+        player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.AMETHYST_BLOCK_PLACE, SoundSource.PLAYERS, 0.8f, 1.25f);
-        player.displayClientMessage(
-                Component.translatable("message.framebound.viewpoint_moved").withStyle(ChatFormatting.AQUA),
-                true
-        );
+        player.sendOverlayMessage(
+                Component.translatable("message.framebound.viewpoint_moved").withStyle(ChatFormatting.AQUA));
         ServerPlayNetworking.send(player, new ModPayloads.StartViewpointCapturePayload(
                 origin.viewpointId, worldPose.yaw(), worldPose.eyeX(), worldPose.eyeY(), worldPose.eyeZ()));
     }
@@ -418,11 +416,9 @@ public final class PaintingViewpointManager {
         FrameboundSavedData.MemorySlotData slot = target.slot();
         slot.ensureOriginViewpoint();
         if (slot.viewpoints.size() >= FrameboundSavedData.MAX_VIEWPOINTS_PER_SLOT) {
-            player.displayClientMessage(
+            player.sendOverlayMessage(
                     Component.translatable("message.framebound.viewpoint_limit",
-                            FrameboundSavedData.MAX_VIEWPOINTS_PER_SLOT).withStyle(ChatFormatting.YELLOW),
-                    true
-            );
+                            FrameboundSavedData.MAX_VIEWPOINTS_PER_SLOT).withStyle(ChatFormatting.YELLOW));
             return;
         }
         int nextCamNum = slot.viewpoints.size() + 1;
@@ -433,20 +429,18 @@ public final class PaintingViewpointManager {
         slot.viewpoints.add(added);
         target.savedData().setDirty();
 
-        syncAllContextsForSlot(player.server, slot);
+        syncAllContextsForSlot(player.level().getServer(), slot);
         WorldViewpointPose worldPose = toWorldPose(slot, target.island(), added);
-        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+        player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.SPYGLASS_USE, SoundSource.PLAYERS, 0.8f, 1.35f);
-        player.displayClientMessage(
-                Component.translatable("message.framebound.viewpoint_added", nextCamNum).withStyle(ChatFormatting.GREEN),
-                true
-        );
+        player.sendOverlayMessage(
+                Component.translatable("message.framebound.viewpoint_added", nextCamNum).withStyle(ChatFormatting.GREEN));
         ServerPlayNetworking.send(player, new ModPayloads.StartViewpointCapturePayload(
                 camId, worldPose.yaw(), worldPose.eyeX(), worldPose.eyeY(), worldPose.eyeZ()));
     }
 
     public static void resetOriginViewpoint(ServerPlayer player, int slotIndex, int clusterIndex, int islandIndex) {
-        FrameboundSavedData savedData = FrameboundSavedData.get(player.server);
+        FrameboundSavedData savedData = FrameboundSavedData.get(player.level().getServer());
         Optional<FrameboundSavedData.MemorySlotData> slotOpt = savedData.getMemorySlot(slotIndex);
         if (slotOpt.isEmpty()) {
             return;
@@ -459,15 +453,13 @@ public final class PaintingViewpointManager {
         origin.relYaw = 0.0f;
         savedData.setDirty();
 
-        syncAllContextsForSlot(player.server, slot);
+        syncAllContextsForSlot(player.level().getServer(), slot);
         FrameboundSavedData.GalleryIslandNode island = resolveIsland(savedData, clusterIndex, islandIndex);
         WorldViewpointPose worldPose = toWorldPose(slot, island, origin);
-        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+        player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8f, 1.0f);
-        player.displayClientMessage(
-                Component.translatable("message.framebound.viewpoint_reset").withStyle(ChatFormatting.AQUA),
-                true
-        );
+        player.sendOverlayMessage(
+                Component.translatable("message.framebound.viewpoint_reset").withStyle(ChatFormatting.AQUA));
         ServerPlayNetworking.send(player, new ModPayloads.StartViewpointCapturePayload(
                 origin.viewpointId, worldPose.yaw(), worldPose.eyeX(), worldPose.eyeY(), worldPose.eyeZ()));
     }
@@ -476,7 +468,7 @@ public final class PaintingViewpointManager {
         if (viewpointId == null) {
             return;
         }
-        FrameboundSavedData savedData = FrameboundSavedData.get(player.server);
+        FrameboundSavedData savedData = FrameboundSavedData.get(player.level().getServer());
         Optional<FrameboundSavedData.MemorySlotData> slotOpt = savedData.getMemorySlot(slotIndex);
         if (slotOpt.isEmpty()) {
             return;
@@ -488,19 +480,17 @@ public final class PaintingViewpointManager {
         }
         savedData.setDirty();
         if (!viewpointId.equals(slot.photoId)) {
-            PhotoPanoramaStorage.deletePanorama(player.server, viewpointId);
+            PhotoPanoramaStorage.deletePanorama(player.level().getServer(), viewpointId);
         }
-        syncAllContextsForSlot(player.server, slot);
-        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+        syncAllContextsForSlot(player.level().getServer(), slot);
+        player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.ITEM_FRAME_REMOVE_ITEM, SoundSource.PLAYERS, 0.8f, 1.0f);
-        player.displayClientMessage(
-                Component.translatable("message.framebound.viewpoint_removed").withStyle(ChatFormatting.GRAY),
-                true
-        );
+        player.sendOverlayMessage(
+                Component.translatable("message.framebound.viewpoint_removed").withStyle(ChatFormatting.GRAY));
     }
 
     public static void cycleDisplayMode(ServerPlayer player, int slotIndex) {
-        FrameboundSavedData savedData = FrameboundSavedData.get(player.server);
+        FrameboundSavedData savedData = FrameboundSavedData.get(player.level().getServer());
         Optional<FrameboundSavedData.MemorySlotData> slotOpt = savedData.getMemorySlot(slotIndex);
         if (slotOpt.isEmpty()) {
             return;
@@ -508,15 +498,15 @@ public final class PaintingViewpointManager {
         FrameboundSavedData.MemorySlotData slot = slotOpt.get();
         slot.windowDisplayMode = (slot.windowDisplayMode + 1) % 3;
         savedData.setDirty();
-        syncAllContextsForSlot(player.server, slot);
-        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+        syncAllContextsForSlot(player.level().getServer(), slot);
+        player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.6f, 1.2f);
         String msgKey = switch (slot.windowDisplayMode) {
             case PaintingViewpointEntity.DISPLAY_MINIMAL -> "message.framebound.viewpoint_mode_minimal";
             case PaintingViewpointEntity.DISPLAY_HIDDEN -> "message.framebound.viewpoint_mode_hidden";
             default -> "message.framebound.viewpoint_mode_full";
         };
-        player.displayClientMessage(Component.translatable(msgKey).withStyle(ChatFormatting.AQUA), true);
+        player.sendOverlayMessage(Component.translatable(msgKey).withStyle(ChatFormatting.AQUA));
     }
 
     public static void cycleVisibilityForPlayer(ServerPlayer player) {
@@ -534,10 +524,10 @@ public final class PaintingViewpointManager {
     }
 
     private static ContextTarget resolvePlayerContext(ServerPlayer player) {
-        if (player == null || !player.serverLevel().dimension().equals(FrameboundMod.MEMORY_WORLD_KEY)) {
+        if (player == null || !player.level().dimension().equals(FrameboundMod.MEMORY_WORLD_KEY)) {
             return null;
         }
-        FrameboundSavedData savedData = FrameboundSavedData.get(player.server);
+        FrameboundSavedData savedData = FrameboundSavedData.get(player.level().getServer());
         Optional<FrameboundSavedData.ActiveClusterState> acOpt = savedData.getActiveCluster(player.getUUID());
         if (acOpt.isPresent()) {
             FrameboundSavedData.ActiveClusterState ac = acOpt.get();

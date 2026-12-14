@@ -21,17 +21,17 @@ import com.framebound.network.ModPayloads;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import com.framebound.world.AlbumMotion;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.resources.language.I18n;
-import org.lwjgl.glfw.GLFW;
-import net.minecraft.client.gui.GuiGraphics;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.UUID;
 
 public class AlbumScreen extends Screen {
+    private net.minecraft.client.gui.Font font;
     private Rect photoRect;
     private static final int BOOK_W = 368;
     private static final int BOOK_H = 232;
@@ -393,7 +394,7 @@ public class AlbumScreen extends Screen {
             return;
         }
         if (isStandMode()) {
-            this.minecraft.setScreen(new PhotoViewerScreen(
+            this.minecraft.gui.setScreen(new PhotoViewerScreen(
                     this,
                     standPos,
                     activeFilter,
@@ -404,7 +405,7 @@ public class AlbumScreen extends Screen {
                     }
             ));
         } else {
-            this.minecraft.setScreen(new PhotoViewerScreen(
+            this.minecraft.gui.setScreen(new PhotoViewerScreen(
                     this,
                     hand,
                     activeFilter,
@@ -423,7 +424,7 @@ public class AlbumScreen extends Screen {
             return;
         }
         TimePreset currentTime = TimePreset.fromDayTime(photo.capturedDayTime());
-        TimePreset nextTime = Screen.hasShiftDown() ? currentTime.prev() : currentTime.next();
+        TimePreset nextTime = net.minecraft.client.Minecraft.getInstance().hasShiftDown() ? currentTime.prev() : currentTime.next();
         WeatherMode currentWeather = photo.weatherMode() != null ? photo.weatherMode() : WeatherMode.AUTO;
         ClientPlayNetworking.send(new ModPayloads.UpdateMemoryAtmospherePayload(
                 hand.ordinal(),
@@ -442,7 +443,7 @@ public class AlbumScreen extends Screen {
             return;
         }
         WeatherMode currentWeather = photo.weatherMode() != null ? photo.weatherMode() : WeatherMode.AUTO;
-        WeatherMode nextWeather = Screen.hasShiftDown()
+        WeatherMode nextWeather = net.minecraft.client.Minecraft.getInstance().hasShiftDown()
                 ? currentWeather.prevDial(photo.rainLevel(), photo.thunderLevel(), photo.biomeId())
                 : currentWeather.nextDial(photo.rainLevel(), photo.thunderLevel(), photo.biomeId());
         ClientPlayNetworking.send(new ModPayloads.UpdateMemoryAtmospherePayload(
@@ -550,7 +551,8 @@ public class AlbumScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        double mouseX=event.x(),mouseY=event.y(); int button=event.button();
         if (!ready()) return true;
         mouseX = AlbumMotion.unscale(mouseX, width/2, bookScale());
         mouseY = AlbumMotion.unscale(mouseY, height/2, bookScale());
@@ -564,7 +566,7 @@ public class AlbumScreen extends Screen {
                 }
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(mouseX,mouseY,event.buttonInfo()),doubleClick);
     }
 
     @Override
@@ -717,7 +719,7 @@ public class AlbumScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         int lx = leftX(), ty = topY();
         int midX = lx + BOOK_W / 2;
         AlbumArt.spread(graphics, lx, ty, BOOK_W, BOOK_H);
@@ -726,13 +728,13 @@ public class AlbumScreen extends Screen {
         PhotoMetadata photo = currentPhoto(photos);
 
         if (allPhotos.isEmpty()) {
-            graphics.drawString(this.font, Component.translatable("gui.framebound.album.title"), lx + 15, ty + 30, 0xFF4A2E1B, false);
-            graphics.drawWordWrap(this.font, Component.translatable("gui.framebound.album.empty_line1"), lx + 15, ty + 54, BOOK_W / 2 - 28, 0xFF5A4632);
-            graphics.drawWordWrap(this.font, Component.translatable("gui.framebound.album.empty_line2"), lx + 15, ty + 78, BOOK_W / 2 - 28, 0xFF6B5640);
-            graphics.drawWordWrap(this.font, Component.translatable("gui.framebound.album.empty_line3"), lx + 15, ty + 112, BOOK_W / 2 - 28, 0xFF6B5640);
+            graphics.text(this.font, Component.translatable("gui.framebound.album.title"), lx + 15, ty + 30, 0xFF4A2E1B, false);
+            graphics.textWithWordWrap(this.font, Component.translatable("gui.framebound.album.empty_line1"), lx + 15, ty + 54, BOOK_W / 2 - 28, 0xFF5A4632);
+            graphics.textWithWordWrap(this.font, Component.translatable("gui.framebound.album.empty_line2"), lx + 15, ty + 78, BOOK_W / 2 - 28, 0xFF6B5640);
+            graphics.textWithWordWrap(this.font, Component.translatable("gui.framebound.album.empty_line3"), lx + 15, ty + 112, BOOK_W / 2 - 28, 0xFF6B5640);
         } else if (photo == null) {
-            graphics.drawString(this.font, Component.translatable(activeFilter.translationKey()), lx + 15, ty + 32, 0xFF4A2E1B, false);
-            graphics.drawWordWrap(this.font, Component.translatable("gui.framebound.album.filter_empty"), lx + 15, ty + 58, BOOK_W / 2 - 28, 0xFF6B5640);
+            graphics.text(this.font, Component.translatable(activeFilter.translationKey()), lx + 15, ty + 32, 0xFF4A2E1B, false);
+            graphics.textWithWordWrap(this.font, Component.translatable("gui.framebound.album.filter_empty"), lx + 15, ty + 58, BOOK_W / 2 - 28, 0xFF6B5640);
         } else {
             renderLeftPage(graphics, lx, ty, photo, mouseX, mouseY);
             renderRightPageHeader(graphics, midX + 12, ty, photo);
@@ -740,14 +742,14 @@ public class AlbumScreen extends Screen {
 
         if (photo == null) {
             int cx = midX + BOOK_W/4;
-            graphics.renderOutline(cx-32, ty+33, 64, 42, 0xFFAE8851);
-            graphics.renderOutline(cx-29, ty+36, 58, 36, 0xFFCAAB73);
+            graphics.outline(cx-32, ty+33, 64, 42, 0xFFAE8851);
+            graphics.outline(cx-29, ty+36, 58, 36, 0xFFCAAB73);
             graphics.fill(cx-12, ty+54, cx+13, ty+55, 0xFFAD8545);
             graphics.fill(cx, ty+42, cx+1, ty+67, 0xFFAD8545);
             graphics.fill(cx-2, ty+52, cx+3, ty+57, 0xFFC39448);
             int total = allPhotos.size();
             Component count = Component.translatable("tooltip.framebound.album.count", total);
-            graphics.drawString(font, count, cx-font.width(count)/2, ty+84, 0xFF5B422C, false);
+            graphics.text(font, count, cx-font.width(count)/2, ty+84, 0xFF5B422C, false);
         }
 
         String pageText = photos.isEmpty()
@@ -756,8 +758,8 @@ public class AlbumScreen extends Screen {
         if (font.width(pageText)>76) pageText = (currentIndex+1) + "/" + photos.size();
         int half = font.width(pageText)/2 + 9;
         graphics.fill(midX-half, ty+207, midX+half, ty+224, 0xFF234944);
-        graphics.renderOutline(midX-half, ty+207, half*2, 17, 0xFFC79651);
-        graphics.drawString(font, pageText, midX-font.width(pageText)/2, ty+211, 0xFFFFE7B5, false);
+        graphics.outline(midX-half, ty+207, half*2, 17, 0xFFC79651);
+        graphics.text(font, pageText, midX-font.width(pageText)/2, ty+211, 0xFFFFE7B5, false);
 
         if (statusTicks > 0 && statusMessage != null) {
             String status = font.plainSubstrByWidth(statusMessage.getString(), BOOK_W - 18);
@@ -765,8 +767,8 @@ public class AlbumScreen extends Screen {
             int msgX = lx + (BOOK_W - msgW) / 2;
             int msgY = Math.min(this.height - 16, ty + BOOK_H + 6);
             graphics.fill(msgX, msgY, msgX + msgW, msgY + 14, 0xDD251812);
-            graphics.renderOutline(msgX, msgY, msgW, 14, 0xFFD9AE62);
-            graphics.drawCenteredString(this.font, status, lx + BOOK_W / 2, msgY + 3, statusColor);
+            graphics.outline(msgX, msgY, msgW, 14, 0xFFD9AE62);
+            graphics.centeredText(this.font, status, lx + BOOK_W / 2, msgY + 3, statusColor);
         }
     }
 
@@ -776,7 +778,7 @@ public class AlbumScreen extends Screen {
         }
 
         @Override
-        protected void renderWidget(GuiGraphics g, int mx, int my, float partialTick) {
+        protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float partialTick) {
             boolean tab = this == filterAllBtn || this == filterFavBtn || this == filterMemoryBtn
                     || this == filterWarpBtn || this == filterCreaturesBtn;
             boolean primary = this == enterButton || this == releaseButton || (tab && !active);
@@ -795,15 +797,15 @@ public class AlbumScreen extends Screen {
                 edge = 0xFFB57253;
             }
             g.fill(x, y, x+w, y+h, paper);
-            g.renderOutline(x, y, w, h, edge);
+            g.outline(x, y, w, h, edge);
             if (primary) g.fill(x+2, y+h-2, x+w-2, y+h-1, 0xFFE3BB70);
             String text = getMessage().getString();
             float fit = Math.min(1f, (w-4f) / Math.max(1, font.width(text)));
-            g.pose().pushPose();
-            g.pose().translate(x+w/2, y+h/2, 0);
-            g.pose().scale(fit, fit, 1);
-            g.drawString(font, text, -font.width(text)/2, -font.lineHeight/2, ink, false);
-            g.pose().popPose();
+            g.pose().pushMatrix();
+            g.pose().translate(x+w/2, y+h/2);
+            g.pose().scale(fit, fit);
+            g.text(font, text, -font.width(text)/2, -font.lineHeight/2, ink, false);
+            g.pose().popMatrix();
         }
     }
 
@@ -835,85 +837,86 @@ public class AlbumScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int key, int scanCode, int modifiers) {
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        int key=event.key(), scanCode=event.keycode(), modifiers=event.modifiers();
+        if (key == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
             onClose();
             return true;
         }
         if (!ready()) return true;
         if (getFocused() != titleBox && getFocused() != noteBox) {
-            if (key == GLFW.GLFW_KEY_LEFT && prevButton.active) {
-                prevButton.onPress();
+            if (key == com.mojang.blaze3d.platform.InputConstants.KEY_LEFT && prevButton.active) {
+                prevButton.onPress(event);
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_RIGHT && nextButton.active) {
-                nextButton.onPress();
+            if (key == com.mojang.blaze3d.platform.InputConstants.KEY_RIGHT && nextButton.active) {
+                nextButton.onPress(event);
                 return true;
             }
         }
-        return super.keyPressed(key, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
-    public boolean charTyped(char character, int modifiers) {
-        return !ready() || super.charTyped(character, modifiers);
+    public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
+        return !ready() || super.charTyped(event);
     }
 
     @Override
-    public boolean mouseReleased(double x, double y, int button) {
-        return super.mouseReleased(AlbumMotion.unscale(x, width/2, bookScale()),
-                AlbumMotion.unscale(y, height/2, bookScale()), button);
+    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+        double x=event.x(), y=event.y();
+        return super.mouseReleased(new net.minecraft.client.input.MouseButtonEvent(AlbumMotion.unscale(x, width/2, bookScale()),
+                AlbumMotion.unscale(y, height/2, bookScale()), event.buttonInfo()));
     }
 
     @Override
-    public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
+        double x=event.x(), y=event.y();
         float scale = bookScale();
-        return !ready() || super.mouseDragged(AlbumMotion.unscale(x, width/2, scale),
-                AlbumMotion.unscale(y, height/2, scale), button, dx/scale, dy/scale);
+        return !ready() || super.mouseDragged(new net.minecraft.client.input.MouseButtonEvent(AlbumMotion.unscale(x, width/2, scale),
+                AlbumMotion.unscale(y, height/2, scale), event.buttonInfo()), dx/scale, dy/scale);
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         long now = Util.getMillis();
         var state = motion.pose(now);
         float scale = bookScale();
         int mid = width/2, top = topY();
         boolean moving = motion.closing() || state.controls() < 1;
         var pose = g.pose();
-        pose.pushPose();
-        pose.translate(0, 0, -600);
+        pose.pushMatrix();
+        pose.translate(0, 0);
         g.fillGradient(0, 0, width, height, 0x810D1416, 0xAB100D0B);
-        pose.popPose();
-        pose.pushPose();
-        pose.translate(mid, height/2, 0);
-        pose.scale(scale, scale, 1);
+        pose.popMatrix();
+        pose.pushMatrix();
+        pose.translate(mid, height/2);
+        pose.scale(scale, scale);
         if (state.controls() < 1) {
             PhotoMetadata photo = currentPhoto(getFilteredPhotos());
             AlbumArt.model(g, displayBook, photo == null ? null : photo.photoId(), state);
         }
         if (state.controls() <= 0) {
-            pose.popPose();
+            pose.popMatrix();
             return;
         }
-        pose.translate(-mid, -height/2, 0);
+        pose.translate(-mid, -height/2);
         int localX = moving ? -1000 : (int)AlbumMotion.unscale(mouseX, mid, scale);
         int localY = moving ? -1000 : (int)AlbumMotion.unscale(mouseY, height/2, scale);
         try {
-            if (moving) g.setColor(1, 1, 1, state.controls());
-            super.render(g, localX, localY, partialTick);
+            super.extractRenderState(g, localX, localY, partialTick);
         } finally {
-            if (moving) g.setColor(1, 1, 1, 1);
-            pose.popPose();
+            pose.popMatrix();
         }
         if (isStandMode() && localX >= mid+12 && localX < mid+172 && localY >= top+44 && localY < top+79) {
             PhotoMetadata photo = currentPhoto(getFilteredPhotos());
             if (photo != null && !photo.note().isBlank()) {
-                g.renderTooltip(font, font.split(Component.literal(photo.note()), Math.min(200, width/2)), mouseX, mouseY);
+                g.setTooltipForNextFrame(font, font.split(Component.literal(photo.note()), Math.min(200, width/2)), mouseX, mouseY);
             }
         }
     }
 
-    private void renderLeftPage(GuiGraphics graphics, int lx, int ty, PhotoMetadata photo, int mouseX, int mouseY) {
+    private void renderLeftPage(GuiGraphicsExtractor graphics, int lx, int ty, PhotoMetadata photo, int mouseX, int mouseY) {
         int pageX = lx + IMG_X_OFFSET;
         int imgY = ty + IMG_Y_OFFSET;
 
@@ -924,7 +927,7 @@ public class AlbumScreen extends Screen {
         };
         Component kindComp = Component.translatable(photo.kind().translationKey());
         graphics.fill(pageX, ty + 25, pageX + this.font.width(kindComp) + 8, ty + 36, 0xFF3A291F);
-        graphics.drawString(this.font, kindComp, pageX + 4, ty + 27, accent, false);
+        graphics.text(this.font, kindComp, pageX + 4, ty + 27, accent, false);
 
         int badgeCursorRight = pageX + IMG_W;
         if (photo.favorite()) {
@@ -932,7 +935,7 @@ public class AlbumScreen extends Screen {
             int starW = this.font.width(star) + 8;
             int badgeX = badgeCursorRight - starW;
             graphics.fill(badgeX, ty + 26, badgeCursorRight, ty + 37, 0xFF4F2B1D);
-            graphics.drawString(this.font, star, badgeX + 4, ty + 28, 0xFFFFD55A, false);
+            graphics.text(this.font, star, badgeX + 4, ty + 28, 0xFFFFD55A, false);
             badgeCursorRight = badgeX - 3;
         }
         if (photo.kind().isMemorySlice() && photo.locked()) {
@@ -940,32 +943,32 @@ public class AlbumScreen extends Screen {
             int lockW = this.font.width(lock) + 6;
             int lockX = badgeCursorRight - lockW;
             graphics.fill(lockX, ty + 26, badgeCursorRight, ty + 37, 0xFF3A291F);
-            graphics.drawString(this.font, lock, lockX + 3, ty + 28, 0xFFF5D87A, false);
+            graphics.text(this.font, lock, lockX + 3, ty + 28, 0xFFF5D87A, false);
         }
 
         boolean hovered = mouseX >= pageX && mouseX <= pageX + IMG_W && mouseY >= imgY && mouseY <= imgY + IMG_H;
 
         graphics.fill(pageX - 3, imgY - 3, pageX + IMG_W + 3, imgY + IMG_H + 10, 0xFFDFD1B8);
         graphics.fill(pageX - 4, imgY - 4, pageX + IMG_W + 4, imgY + IMG_H + 8, 0xFFFCF8EE);
-        graphics.renderOutline(pageX - 4, imgY - 4, IMG_W + 8, IMG_H + 12,
+        graphics.outline(pageX - 4, imgY - 4, IMG_W + 8, IMG_H + 12,
                 hovered ? 0xFFF0C46B : (photo.favorite() ? 0xFFD9AE62 : 0xFFBFA98A));
 
         float s = bookScale();
         photoRect = new Rect(width/2 + s*(pageX-width/2),height/2 + s*(imgY-height/2),s*IMG_W,s*IMG_H);
-        ResourceLocation tex = ClientPhotoTextureManager.getOrRequest(photo.photoId());
+        Identifier tex = ClientPhotoTextureManager.getOrRequest(photo.photoId());
         if (tex != null) {
-            graphics.blit(tex, pageX, imgY, IMG_W, IMG_H, 0f, 0f, 1, 1, 1, 1);
+            graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, tex,pageX,imgY,0f,0f,IMG_W,IMG_H,1, 1, 1, 1);
             if (hovered) {
                 Component hint = Component.translatable("gui.framebound.album.click_zoom");
                 int hw = this.font.width(hint) + 10;
                 int hx = pageX + (IMG_W - hw) / 2;
                 int hy = imgY + IMG_H - 16;
                 graphics.fill(hx, hy, hx + hw, hy + 13, 0xCC1E140E);
-                graphics.drawCenteredString(this.font, hint, pageX + IMG_W / 2, hy + 2, 0xFFFFE59A);
+                graphics.centeredText(this.font, hint, pageX + IMG_W / 2, hy + 2, 0xFFFFE59A);
             }
         } else {
             graphics.fill(pageX, imgY, pageX + IMG_W, imgY + IMG_H, 0xFF2B2420);
-            graphics.drawCenteredString(this.font, Component.translatable("gui.framebound.album.loading"),
+            graphics.centeredText(this.font, Component.translatable("gui.framebound.album.loading"),
                     pageX + IMG_W / 2, imgY + IMG_H / 2 - 4, 0xFFE6D6B8);
         }
 
@@ -974,9 +977,9 @@ public class AlbumScreen extends Screen {
                 ? photo.biomeId().substring(photo.biomeId().indexOf(':') + 1)
                 : photo.biomeId();
         String key = "biome." + photo.biomeId().replace(':', '.').replace('/', '.');
-        String biome = I18n.exists(key) ? I18n.get(key) : biomeShort.replace('_', ' ');
-        graphics.drawString(font, font.plainSubstrByWidth(biome, IMG_W), pageX, infoY, 0xFF215449, false);
-        graphics.drawString(this.font, String.format("XYZ: %d, %d, %d",
+        String biome = !I18n.get(key).equals(key) ? I18n.get(key) : biomeShort.replace('_', ' ');
+        graphics.text(font, font.plainSubstrByWidth(biome, IMG_W), pageX, infoY, 0xFF215449, false);
+        graphics.text(this.font, String.format("XYZ: %d, %d, %d",
                 (int) Math.floor(photo.x()), (int) Math.floor(photo.y()), (int) Math.floor(photo.z())),
                 pageX, infoY + 10, 0xFF503E2E, false);
 
@@ -989,54 +992,54 @@ public class AlbumScreen extends Screen {
         if (photo.filter() != null && photo.filter() != PhotoFilter.NONE) {
             line3 += " · " + Component.translatable(photo.filter().translationKey()).getString();
         }
-        graphics.drawString(this.font, font.plainSubstrByWidth(line3, IMG_W), pageX, infoY + 20, 0xFF503E2E, false);
+        graphics.text(this.font, font.plainSubstrByWidth(line3, IMG_W), pageX, infoY + 20, 0xFF503E2E, false);
 
         if (photo.capturedMobCount() > 0 || photo.hasReleasableMob()) {
             String mobName = (photo.primaryMobName() != null && !photo.primaryMobName().isBlank())
                     ? photo.primaryMobName() : photo.primaryMobType();
             String rareMark = photo.rareSubject() ? " ★" : "";
             String mobBadge = "🐾 " + mobName + rareMark + (photo.capturedMobCount() > 1 ? " ×" + photo.capturedMobCount() : "");
-            graphics.drawString(this.font, font.plainSubstrByWidth(mobBadge, IMG_W), pageX, ty + 190,
+            graphics.text(this.font, font.plainSubstrByWidth(mobBadge, IMG_W), pageX, ty + 190,
                     photo.rareSubject() ? 0xFFC27B12 : 0xFF287A4B, false);
         } else if (activeFilter == AlbumFilter.CREATURES) {
             int speciesCount = AlbumFilter.countUniqueSpecies(getAllPhotos());
-            graphics.drawString(this.font,
+            graphics.text(this.font,
                     Component.translatable("gui.framebound.album.species_count", speciesCount),
                     pageX, ty + 190, 0xFF287A4B, false);
         }
     }
 
-    private void renderRightPageHeader(GuiGraphics graphics, int rx, int ty, PhotoMetadata photo) {
+    private void renderRightPageHeader(GuiGraphicsExtractor graphics, int rx, int ty, PhotoMetadata photo) {
         int rw = BOOK_W / 2 - 24;
-        graphics.drawString(this.font, Component.translatable("gui.framebound.album.field_title"), rx, ty + 10, 0xFF4A2E1B, false);
+        graphics.text(this.font, Component.translatable("gui.framebound.album.field_title"), rx, ty + 10, 0xFF4A2E1B, false);
         if (isStandMode()) {
             Component badge = Component.translatable("gui.framebound.album.stand_shared");
             int bw = this.font.width(badge) + 8;
             graphics.fill(rx + rw - bw, ty + 7, rx + rw, ty + 19, 0xFF4F2B1D);
-            graphics.drawString(this.font, badge, rx + rw - bw + 4, ty + 9, 0xFFFFD55A, false);
+            graphics.text(this.font, badge, rx + rw - bw + 4, ty + 9, 0xFFFFD55A, false);
 
             graphics.fill(rx, ty + 24, rx + rw, ty + 41, 0xFFE9DAC0);
-            graphics.renderOutline(rx, ty + 24, rw, 17, 0xFFBFA98A);
-            graphics.drawString(this.font, font.plainSubstrByWidth(photo.title(), rw-10), rx + 5, ty + 29, 0xFF3E2818, false);
+            graphics.outline(rx, ty + 24, rw, 17, 0xFFBFA98A);
+            graphics.text(this.font, font.plainSubstrByWidth(photo.title(), rw-10), rx + 5, ty + 29, 0xFF3E2818, false);
 
             graphics.fill(rx, ty + 44, rx + rw, ty + 79, 0xFFE9DAC0);
-            graphics.renderOutline(rx, ty + 44, rw, 35, 0xFFBFA98A);
+            graphics.outline(rx, ty + 44, rw, 35, 0xFFBFA98A);
             if (!photo.note().isBlank()) {
                 int line = 0;
                 for (var text : font.split(Component.literal(photo.note()), rw-10)) {
                     if (line >= 3) break;
-                    graphics.drawString(font, text, rx+5, ty+48+line*10, 0xFF5A4632, false);
+                    graphics.text(font, text, rx+5, ty+48+line*10, 0xFF5A4632, false);
                     line++;
                 }
             } else {
-                graphics.drawString(this.font, Component.translatable("gui.framebound.album.field_note"), rx + 5, ty + 49, 0xFF685844, false);
+                graphics.text(this.font, Component.translatable("gui.framebound.album.field_note"), rx + 5, ty + 49, 0xFF685844, false);
             }
         }
         if (!isStandMode()) {
             for (EditBox field : List.of(titleBox, noteBox)) {
                 int y = field.getY() - 4;
                 graphics.fill(rx, y, rx+rw, y+17, 0xFFFFF8E6);
-                graphics.renderOutline(rx, y, rw, 17, field.isFocused() ? 0xFF3A7565 : 0xFFC8AD81);
+                graphics.outline(rx, y, rw, 17, field.isFocused() ? 0xFF3A7565 : 0xFFC8AD81);
             }
         }
         int glowColor = (photo.kind().accentColor() & 0x00FFFFFF) | 0x44000000;
