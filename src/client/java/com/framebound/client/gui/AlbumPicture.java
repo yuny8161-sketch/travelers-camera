@@ -23,7 +23,8 @@ public final class AlbumPicture extends PictureInPictureRenderer<AlbumPicture.St
 
     protected void renderToTexture(State s,PoseStack pose, SubmitNodeCollector nodes){
         float tilt=1-s.open;
-        pose.scale(1,-1,1);
+        // Map the book’s +Z cover toward the GUI camera while keeping the spine on the left.
+        pose.scale(1,-1,-1);
         pose.rotate(Axis.XP.rotationDegrees(13*tilt));
         pose.rotate(Axis.YP.rotationDegrees(19*tilt));
         pose.rotate(Axis.ZP.rotationDegrees(-6*tilt));
