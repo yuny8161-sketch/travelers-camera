@@ -76,17 +76,25 @@ public enum PortraitLens {
         return output;
     }
 
+    // Separate opposite sides of the focal plane and prevent large sky discs
+    // from painting through a subject that is only a few pixels out of focus.
+    private static final int STRIDE = 24;
+    private static int layer(int radius) {
+        int r = Math.abs(radius);
+        return (radius < 0 ? 12 : 0) + (r <= 3 ? 0 : r <= 11 ? 4 : 8);
+    }
+
     private static void row(int[] src, byte[] radii, int[] out, int w, int h, int y, int reach) {
         // Difference arrays accumulate entire disc spans in constant time, separately by depth.
-        float[] sums = new float[(w + 1) * 8];
+        float[] sums = new float[(w + 1) * STRIDE];
         for (int sy = Math.max(0, y - reach); sy <= Math.min(h - 1, y + reach); sy++) {
             int dy = Math.abs(sy - y);
             for (int x = 0, i = sy * w; x < w; x++, i++) {
                 int signed = radii[i], r = Math.abs(signed);
                 if (r == 0 || r < dy) continue;
-                int dx = SPANS[r][dy], layer = signed < 0 ? 4 : 0;
-                int a = Math.max(0, x - dx) * 8 + layer;
-                int b = Math.min(w, x + dx + 1) * 8 + layer;
+                int dx = SPANS[r][dy], layer = layer(signed);
+                int a = Math.max(0, x - dx) * STRIDE + layer;
+                int b = Math.min(w, x + dx + 1) * STRIDE + layer;
                 int c = src[i], red = c & 255, green = c >>> 8 & 255, blue = c >>> 16 & 255;
                 float weight = WEIGHT[r];
                 // Approximate linear light, with extra energy for bright lanterns and sun glints.
@@ -100,20 +108,18 @@ public enum PortraitLens {
                 sums[a+3] += cb; sums[b+3] -= cb;
             }
         }
-        float[] acc = new float[8];
+        float[] acc = new float[STRIDE];
         for (int x = 0, i = y * w; x < w; x++, i++) {
-            for (int k = 0; k < 8; k++) acc[k] += sums[x * 8 + k];
-            int layer = radii[i] < 0 ? 4 : 0;
+            for (int k = 0; k < STRIDE; k++) acc[k] += sums[x * STRIDE + k];
+            int layer = layer(radii[i]);
             float mass = acc[layer];
             if (radii[i] == 0 || mass < .00001f) {
                 out[i] = src[i];
                 continue;
             }
-            float near = layer == 0 ? Math.clamp(acc[4], 0f, 1f) : 0;
             int pixel = 0xff000000;
             for (int k = 1; k <= 3; k++) {
                 float value = acc[layer+k] / mass;
-                if (near > .0001f) value += near * (acc[4+k] / acc[4] - value);
                 pixel |= Math.clamp((int)(Math.sqrt(Math.max(0, value)) + .5), 0, 255) << (8 * (k - 1));
             }
             out[i] = pixel;

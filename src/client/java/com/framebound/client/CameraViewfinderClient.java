@@ -45,6 +45,7 @@ public final class CameraViewfinderClient {
     private static long focusStart;
 
     // Live viewfinder creature scan state (for LIVING mode)
+    static int focusedEntityId() { return focusedEntityId; }
     private static int focusedEntityId = -1;
     private static String focusedName = "";
     private static boolean focusedRare = false;

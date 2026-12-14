@@ -33,6 +33,21 @@ class PortraitLensTest {
         assertSame(pixels, PortraitLens.OFF.expose(pixels, z, w, h, 2, .08f));
     }
 
+    @Test void brightSkyCannotBleedIntoSlightlyDefocusedAnimal() {
+        int w = 160, h = 90;
+        int[] pixels = new int[w*h];
+        float[] z = new float[w*h];
+        Arrays.fill(pixels, 0xffffddaa);
+        Arrays.fill(z, 80);
+        for (int y = 0; y < h; ++y) {
+            Arrays.fill(pixels, y*w, y*w+w/2, 0xff182030);
+            Arrays.fill(z, y*w, y*w+w/2, 2.4f);
+        }
+        var lens = PortraitLens.PORTRAIT;
+        assertTrue(lens.radius(2.4f, 2, h, .08f) > 0);
+        assertArrayEquals(pixels, lens.expose(pixels, z, w, h, 2, .08f));
+    }
+
     @Test void highlightSpreadsInCircularDisc() {
         int w = 320, h = 180, i = w*h/2+w/2;
         int[] pixels = new int[w*h];

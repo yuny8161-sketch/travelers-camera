@@ -40,6 +40,7 @@ final class LensPreview {
                 vec2 dir = vec2(1., 0.);
                 mat2 golden = mat2(-.73736888, .67549029, -.67549029, -.73736888);
                 ivec2 hi = textureSize(scene, 0) - 1;
+                float band = step(3.5,abs(r)/pixelRatio) + step(11.5,abs(r)/pixelRatio);
                 vec3 sum = vec3(0.);
                 float weights = 0.;
                 for (int i=0; i<n; ++i) {
@@ -48,6 +49,7 @@ final class LensPreview {
                     dir = golden*dir;
                     float other = radius(q);
                     if (r*other <= 0. || abs(other)+.5 < distancePx) continue;
+                    if (band != step(3.5,abs(other)/pixelRatio) + step(11.5,abs(other)/pixelRatio)) continue;
                     vec3 c = texelFetch(scene, q, 0).rgb;
                     float light = max(0., (dot(c, vec3(255.))-570.)/195.);
                     float weight = 1. + 2.*light*light;

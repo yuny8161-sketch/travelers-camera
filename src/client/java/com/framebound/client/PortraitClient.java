@@ -41,6 +41,19 @@ public final class PortraitClient {
         unavailable = false;
     }
 
+    private static float tolerance(boolean selfie) {
+        if (selfie) return .52f;
+        if (manual > 0) return .08f;
+        var mc = Minecraft.getInstance();
+        var subject = mc.crosshairPickEntity;
+        if (!(subject instanceof net.minecraft.world.entity.LivingEntity) && mc.level != null
+                && CameraViewfinderClient.focusedEntityId() >= 0) {
+            subject = mc.level.getEntity(CameraViewfinderClient.focusedEntityId());
+        }
+        return subject instanceof net.minecraft.world.entity.LivingEntity
+                ? Math.clamp(subject.getBbWidth() * .85f, .22f, 1.2f) : .08f;
+    }
+
     static void renderPreview() {
         if (!enabled() || failed || !CameraViewfinderClient.isActive()
                 || CameraViewfinderClient.isPanoramaCapturing()) return;
@@ -58,7 +71,7 @@ public final class PortraitClient {
             if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE) return;
             float focus = preview.render(fbo, color.glId(), depth.glId(),
                     target.width, target.height, mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.depthFar, lens,
-                    selfie ? SelfieClient.subjectDepth : manual, selfie ? .52f : .08f);
+                    selfie ? SelfieClient.subjectDepth : manual, tolerance(selfie));
             if (focus > 0) lastFocus = focus;
             visible = preview.present(fbo, target.width, target.height,
                     mc.level != null && mc.level.dimension() == net.minecraft.world.level.Level.END);
@@ -134,7 +147,7 @@ public final class PortraitClient {
             int[] pixels = new int[w*h];
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++) pixels[y*w+x] = net.minecraft.util.ARGB.toABGR(photo.getPixel(x, y));
-            int[] result = lens.expose(pixels, z, w, h, focus, selfie ? .52f : .08f);
+            int[] result = lens.expose(pixels, z, w, h, focus, exposure.tolerance());
             if (result != pixels) {
                 for (int y = 0; y < h; y++)
                     for (int x = 0; x < w; x++) photo.setPixel(x,y,net.minecraft.util.ARGB.fromABGR(result[y*w+x]));
@@ -147,7 +160,7 @@ public final class PortraitClient {
 
     // The 26.3 screenshot callback may run several frames later. Pair color with
     // the same shutter frame, even if the camera has moved in the meantime.
-    record Depth(int width,int height,float[] values) {
+    record Depth(int width,int height,float[] values,float tolerance) {
         float[] sample(int w,int h) {
             if(width==w && height==h) return values;
             float[] result=new float[w*h];
@@ -164,7 +177,7 @@ public final class PortraitClient {
         int ch=Math.min(target.height,(int)Math.round((double)target.width*h/w));
         try {
             float[] values=readDepth(w,h,(target.width-cw)/2,(target.height-ch)/2,cw,ch);
-            return values==null?null:new Depth(w,h,values);
+            return values==null?null:new Depth(w,h,values,tolerance(SelfieClient.active() && manual == 0));
         } catch(RuntimeException ex) {
             LoggerFactory.getLogger("framebound-camera").warn("Cannot read shutter depth",ex);
             return null;
