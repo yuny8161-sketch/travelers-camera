@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "facing=north,has_album=false": { "model": "framebound:block/album_stand", "y": 180 },
+    "facing=north,has_album=true":  { "model": "framebound:block/album_stand", "y": 180 },
+    "facing=south,has_album=false": { "model": "framebound:block/album_stand", "y": 0 },
+    "facing=south,has_album=true":  { "model": "framebound:block/album_stand", "y": 0 },
+    "facing=west,has_album=false":  { "model": "framebound:block/album_stand", "y": 90 },
+    "facing=west,has_album=true":   { "model": "framebound:block/album_stand", "y": 90 },
+    "facing=east,has_album=false":  { "model": "framebound:block/album_stand", "y": 270 },
+    "facing=east,has_album=true":   { "model": "framebound:block/album_stand", "y": 270 }
+  }
+}

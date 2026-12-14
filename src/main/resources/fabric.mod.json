@@ -1,0 +1,34 @@
+{
+	"schemaVersion": 1,
+	"id": "framebound",
+	"version": "${version}",
+	"name": "旅行者相机",
+	"description": "Capture the landscapes you pass by into a Traveler's Album, then step inside frozen memory snapshots or warp portals back to the real scenery.",
+	"authors": [
+		"TIS_缇鱼"
+	],
+	"license": "MIT",
+	"icon": "assets/framebound/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.framebound.FrameboundMod"
+		],
+		"client": [
+			"com.framebound.client.FrameboundClientMod"
+		]
+	},
+	"mixins": [
+		"framebound.mixins.json",
+		{
+			"config": "framebound.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "1.21.1",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}

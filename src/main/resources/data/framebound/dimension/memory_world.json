@@ -1,0 +1,11 @@
+{
+	"type": "framebound:memory_world",
+	"generator": {
+		"type": "minecraft:flat",
+		"settings": {
+			"biome": "minecraft:the_void",
+			"layers": [],
+			"structure_overrides": []
+		}
+	}
+}

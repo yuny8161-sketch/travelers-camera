@@ -1,0 +1,15 @@
+{
+	"required": true,
+	"package": "com.framebound.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [
+		"BlockItemMixin",
+		"FireBlockMixin",
+		"LavaFluidMixin",
+		"MobMixin",
+		"NaturalSpawnerMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

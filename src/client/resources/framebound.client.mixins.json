@@ -1,0 +1,26 @@
+{
+	"required": true,
+	"package": "com.framebound.client.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"AlbumFontAccessor",
+        "TravelUseMixin",
+        "EntryInputMixin",
+        "CameraMixin",
+		"GameRendererMixin",
+		"ItemInHandRendererMixin",
+		"SelfieItemLayerMixin",
+		"SelfieArmPoseMixin",
+		"MouseHandlerMixin",
+		"GuiMixin",
+		"LevelMixin",
+		"ClientLevelMixin",
+		"ClientLevelDataMixin",
+		"ClientPacketListenerMixin",
+		"FogRendererMixin",
+		"BiomeMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

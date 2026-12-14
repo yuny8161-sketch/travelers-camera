@@ -1,0 +1,101 @@
+{
+  "textures": {
+    "particle": "#atlas",
+    "atlas": "framebound:item/traveler_album_3d"
+  },
+  "elements": [
+    {
+      "name": "Clasp",
+      "from": [13, 7.25, 5.75],
+      "to": [13.75, 9.25, 10.25],
+      "faces": {
+        "north": {
+          "uv": [8, 0, 8.375, 1],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [8, 0, 8.375, 1],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [8, 0, 10.25, 1],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [8, 0, 10.25, 1],
+          "texture": "#atlas"
+        },
+        "up": {
+          "uv": [8, 0, 8.375, 2.25],
+          "texture": "#atlas"
+        },
+        "down": {
+          "uv": [8, 0, 8.375, 2.25],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "Latch tab",
+      "from": [11.75, 7.5, 10],
+      "to": [13, 9, 10.25],
+      "faces": {
+        "north": {
+          "uv": [8, 0, 8.625, 0.75],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [8, 0, 8.625, 0.75],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [8, 0, 8.125, 0.75],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [8, 0, 8.125, 0.75],
+          "texture": "#atlas"
+        },
+        "up": {
+          "uv": [8, 0, 8.625, 0.125],
+          "texture": "#atlas"
+        },
+        "down": {
+          "uv": [8, 0, 8.625, 0.125],
+          "texture": "#atlas"
+        }
+      }
+    },
+    {
+      "name": "Garnet stud",
+      "from": [12.125, 8, 10.25],
+      "to": [12.625, 8.5, 10.5],
+      "faces": {
+        "north": {
+          "uv": [6, 8, 6.25, 8.25],
+          "texture": "#atlas"
+        },
+        "south": {
+          "uv": [6, 8, 6.25, 8.25],
+          "texture": "#atlas"
+        },
+        "west": {
+          "uv": [6, 8, 6.125, 8.25],
+          "texture": "#atlas"
+        },
+        "east": {
+          "uv": [6, 8, 6.125, 8.25],
+          "texture": "#atlas"
+        },
+        "up": {
+          "uv": [6, 8, 6.25, 8.125],
+          "texture": "#atlas"
+        },
+        "down": {
+          "uv": [6, 8, 6.25, 8.125],
+          "texture": "#atlas"
+        }
+      }
+    }
+  ]
+}

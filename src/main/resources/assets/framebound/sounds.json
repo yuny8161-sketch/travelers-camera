@@ -1,0 +1,45 @@
+{
+  "flight.takeoff": {"sounds": ["framebound:flight/takeoff"]},
+  "flight.unfold": {"sounds": ["framebound:flight/unfold"]},
+  "ambient.beach": {
+    "sounds": [
+      { "name": "framebound:ambient/beach", "stream": true }
+    ]
+  },
+  "ambient.arctic_wind": {
+    "sounds": [
+      { "name": "framebound:ambient/arctic_wind", "stream": true }
+    ]
+  },
+  "ambient.wind": {
+    "sounds": [
+      { "name": "framebound:ambient/wind", "stream": true }
+    ]
+  },
+  "ambient.desert_wind": {
+    "sounds": [
+      { "name": "framebound:ambient/desert_wind", "stream": true }
+    ]
+  },
+  "ambient.jungle": {
+    "sounds": [
+      { "name": "framebound:ambient/jungle", "stream": true }
+    ]
+  },
+  "ambient.forest": {
+    "sounds": [
+      { "name": "framebound:ambient/forest", "stream": true }
+    ]
+  },
+  "ambient.crickets": {
+    "sounds": [
+      { "name": "framebound:ambient/crickets", "stream": true }
+    ]
+  },
+  "ambient.rain_calm": {
+    "sounds": [
+      { "name": "framebound:ambient/rain_calm", "stream": true }
+    ]
+  }
+}
+
