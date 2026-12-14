@@ -1,8 +1,8 @@
 # 旅行者相机 | Traveler's Camera
 
-> 26.3 alpha · Use a new world. Importing 1.21.1 worlds and existing photo libraries has not been validated. Depth of field uses the OpenGL backend. Tested with Fabric API 0.169.4+26.3.
+> 26.3 release · Use a new world. Importing 1.21.1 worlds and existing photo libraries has not been validated. Depth of field uses the OpenGL backend. Tested with Fabric API 0.169.4+26.3.
 
-**TIS_缇鱼 · 0.2.0-alpha.5 · Minecraft Java 26.3 · Fabric**
+**TIS_缇鱼 · 0.2.0 · Minecraft Java 26.3 · Fabric**
 
 在第一间木屋前拍两次。用「留影」保存旧屋，用「溯光」记下地点。等村子变成城市，把照片并排挂到墙上。一扇门通往过去，一扇门回到今天。
 
