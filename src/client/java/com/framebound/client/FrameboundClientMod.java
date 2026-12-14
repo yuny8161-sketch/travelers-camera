@@ -203,7 +203,6 @@ public class FrameboundClientMod implements ClientModInitializer {
 
         LevelRenderEvents.BEFORE_BLOCK_OUTLINE.register(AlbumStandBlockEntityRenderer::outline);
         LevelRenderEvents.COLLECT_SUBMITS.register(FrameboundWorldVfxRenderer::render);
-        LevelRenderEvents.END_MAIN.register(context -> CameraViewfinderClient.onWorldRenderEnd());
 
         // Fabric can disconnect on Netty IO. Texture deletion needs the active GL context.
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->

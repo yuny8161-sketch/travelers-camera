@@ -1,11 +1,11 @@
-# 旅行者相机 0.2.0-alpha.1 · Fabric 26.3
+# 旅行者相机 0.2.0-alpha.2 · Fabric 26.3
 
 作者 TIS_缇鱼 · Mod ID framebound
 
 ## 安装
 
 1. 在 PCL 创建独立的 Minecraft Java 26.3 Fabric 实例并启用版本隔离。选择 Java 25。
-2. 测试使用 Fabric Loader 0.20.1 和 Fabric API 0.169.4+26.3。把 Fabric API 与 travelers-camera-0.2.0-alpha.1-mc26.3.jar 放到这个实例的 mods 文件夹。不要同时安装 1.21.1 版。
+2. 测试使用 Fabric Loader 0.20.1 和 Fabric API 0.169.4+26.3。把 Fabric API 与 travelers-camera-0.2.0-alpha.2-mc26.3.jar 放到这个实例的 mods 文件夹。不要同时安装 1.21.1 版。
 3. 先新建创造模式世界。联机双方均需安装模组。旧版世界和相片数据的迁移未验证，请保留原存档和原实例。
 
 ## 第一轮试拍
@@ -16,6 +16,6 @@
 
 - 已在 26.3 的独立单人世界中测试相机、取景、普通照片、五面全景、自拍、OpenGL 景深、相册、画框及相册架显示、画境往返与保存退出。部分操作通过开发测试代码触发，发行包不含测试操作。
 - 无头服务器已启动、保存并退出。尚未做多人联机压力测试。
-- 实时景深依赖 OpenGL。后端无法提供兼容深度纹理时会保存清晰照片。未验证 Vulkan、Iris 和 Sodium 组合。
+- 实时景深依赖 OpenGL。后端无法提供兼容深度纹理时会保存清晰照片。已用 Iris 1.12.3、Sodium 0.9.4 和 iterationT 3.2.0 复测。未验证 Vulkan。
 - 建议优先试复杂红石、船与矿车、连续进出多张相片、多人访问画框、跨维度以及旧场景重置。
 - 反馈时请注明触发步骤、画质模组、图形后端和版本。崩溃时附上该实例的 logs/latest.log 与对应崩溃报告。

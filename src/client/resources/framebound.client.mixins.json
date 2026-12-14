@@ -8,6 +8,7 @@
         "EntryInputMixin","MoveAccessor",
         "CameraMixin",
 		"GameRendererMixin",
+		"FinalWorldCaptureMixin",
 		"ItemInHandRendererMixin",
 		"SelfieItemLayerMixin",
 		"SelfieArmPoseMixin",

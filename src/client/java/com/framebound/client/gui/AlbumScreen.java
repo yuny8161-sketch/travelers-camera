@@ -223,10 +223,10 @@ public class AlbumScreen extends Screen {
         this.noteBox = new EditBox(this.font, rx, ty + 44, rw, 17, Component.translatable("gui.framebound.album.field_note"));
         this.noteBox.setMaxLength(120);
         this.noteBox.setValue(draftNote);
-        this.noteBox.setHint(Component.translatable("gui.framebound.album.field_note"));
         this.addRenderableWidget(this.noteBox);
         for (EditBox field : List.of(titleBox, noteBox)) {
             field.setBordered(false);
+            field.setTextShadow(false);
             field.setTextColor(0xFF282019);
             field.setX(rx + 4);
             field.setY(field.getY() + 4);
@@ -720,6 +720,10 @@ public class AlbumScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        // The book animation draws its own backdrop.
+    }
+
+    private void drawSpread(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         int lx = leftX(), ty = topY();
         int midX = lx + BOOK_W / 2;
         AlbumArt.spread(graphics, lx, ty, BOOK_W, BOOK_H);
@@ -904,6 +908,7 @@ public class AlbumScreen extends Screen {
         int localX = moving ? -1000 : (int)AlbumMotion.unscale(mouseX, mid, scale);
         int localY = moving ? -1000 : (int)AlbumMotion.unscale(mouseY, height/2, scale);
         try {
+            drawSpread(g, localX, localY);
             super.extractRenderState(g, localX, localY, partialTick);
         } finally {
             pose.popMatrix();
@@ -1040,6 +1045,10 @@ public class AlbumScreen extends Screen {
                 int y = field.getY() - 4;
                 graphics.fill(rx, y, rx+rw, y+17, 0xFFFFF8E6);
                 graphics.outline(rx, y, rw, 17, field.isFocused() ? 0xFF3A7565 : 0xFFC8AD81);
+                if (field == noteBox && !field.isFocused() && field.getValue().isEmpty()) {
+                    graphics.text(font, Component.translatable("gui.framebound.album.field_note"),
+                            field.getX(), field.getY(), 0xFF685844, false);
+                }
             }
         }
         int glowColor = (photo.kind().accentColor() & 0x00FFFFFF) | 0x44000000;
